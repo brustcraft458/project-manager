@@ -15,13 +15,15 @@ var DragDrop = (function() {
         var self = this;
         
         document.addEventListener('dragstart', function(e) {
-            if (e.target.classList.contains('card')) {
+            // Only handle card drag events, ignore item drag events
+            if (e.target.classList.contains('card') && !e.target.classList.contains('item')) {
                 self.handleCardDragStart(e);
             }
         });
 
         document.addEventListener('dragend', function(e) {
-            if (e.target.classList.contains('card')) {
+            // Only handle card drag events, ignore item drag events
+            if (e.target.classList.contains('card') && !e.target.classList.contains('item')) {
                 self.handleCardDragEnd(e);
             }
         });
@@ -42,6 +44,11 @@ var DragDrop = (function() {
     };
 
     DragDrop.prototype.handleCardDragStart = function(e) {
+        // Make sure we're only dragging cards, not items
+        if (!e.target.classList.contains('card') || e.target.classList.contains('item')) {
+            return;
+        }
+        
         e.dataTransfer.setData('text/plain', e.target.getAttribute('data-card-id'));
         e.dataTransfer.setData('text/column', e.target.closest('.column').getAttribute('data-column'));
         e.target.classList.add('dragging');
@@ -51,6 +58,11 @@ var DragDrop = (function() {
     };
 
     DragDrop.prototype.handleCardDragEnd = function(e) {
+        // Make sure we're only handling cards, not items
+        if (!e.target.classList.contains('card') || e.target.classList.contains('item')) {
+            return;
+        }
+        
         e.target.classList.remove('dragging');
         
         // Remove drag-over class from all columns
@@ -84,7 +96,8 @@ var DragDrop = (function() {
         var sourceColumn = e.dataTransfer.getData('text/column');
         var targetColumn = column.getAttribute('data-column');
         
-        if (sourceColumn !== targetColumn) {
+        // Additional safety check to ensure we have valid data
+        if (cardId && sourceColumn && targetColumn && sourceColumn !== targetColumn) {
             this.boardController.moveCard(cardId, sourceColumn, targetColumn);
         }
     };

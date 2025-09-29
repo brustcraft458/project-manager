@@ -84,9 +84,15 @@ var Board = (function() {
         }
         return this;
     };
-
+    
     // Move a card between columns
     Board.prototype.moveCard = function(cardId, fromColumn, toColumn) {
+        // Check if both source and target columns exist
+        if (!this.columns[fromColumn] || !this.columns[toColumn]) {
+            console.error('Invalid column:', fromColumn, 'or', toColumn);
+            return this;
+        }
+
         var cardIndex = this.columns[fromColumn].findIndex(function(card) {
             return card.id === cardId;
         });
@@ -96,7 +102,7 @@ var Board = (function() {
         this.columns[fromColumn].splice(cardIndex, 1);
         this.columns[toColumn].push(card);
         this.saveToStorage();
-        
+
         return this;
     };
 

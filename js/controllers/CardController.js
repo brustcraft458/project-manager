@@ -7,6 +7,7 @@ var CardController = (function() {
         this.boardController = boardController;
         this.view = new CardView();
         this.itemControllers = {};
+        this.itemDragDrop = new ItemDragDrop();
         
         this.init();
     }
@@ -15,6 +16,7 @@ var CardController = (function() {
         this.view.render(this.card, this.columnId);
         this.setupEventListeners();
         this.setupItemControllers();
+        this.itemDragDrop.init(this);
     };
 
     CardController.prototype.setupEventListeners = function() {
@@ -193,13 +195,108 @@ var CardController = (function() {
         });
     };
 
+    CardController.prototype.reorderItems = function(newItemOrder) {
+        // Create a new array with items in the dragged order
+        var reorderedItems = [];
+        var self = this;
+        
+        newItemOrder.forEach(function(itemId) {
+            var item = self.card.items.find(function(item) {
+                return item.id === itemId;
+            });
+            if (item) {
+                reorderedItems.push(item);
+            }
+        });
+
+        // Update the card's items array
+        this.card.items = reorderedItems;
+
+        // DON'T rebuild item controllers - the DOM is already in correct order
+        // this.rebuildItemControllers();
+
+        // Simply save to storage without refreshing
+        this.boardController.handleItemUpdate(this.card.id, this.columnId);
+    };
+
+    CardController.prototype.rebuildItemControllers = function() {
+        var self = this;
+        
+        // Clear existing item controllers
+        this.itemControllers = {};
+        
+        // Clear the items container
+        var itemsContainer = document.querySelector('[data-card-id="' + this.card.id + '"] .items-container');
+        if (itemsContainer) {
+            itemsContainer.innerHTML = '';
+        }
+        
+        // Recreate item controllers in the new order
+        this.card.items.forEach(function(item) {
+            self.createItemController(item);
+        });
+    };
+
     CardController.prototype.createItemController = function(item) {
-        // Pass this CardController instance to ItemController instead of boardController
         var itemController = new ItemController(item, this.card.id, this.columnId, this);
         this.itemControllers[item.id] = itemController;
         return itemController;
     };
 
+    // Update the refreshCardView method to be more efficient
+    CardController.prototype.refreshCardView = function() {
+        // Find the current card element
+        var currentCardElement = document.querySelector('[data-card-id="' + this.card.id + '"]');
+        if (!currentCardElement) return;
+        
+        // Only update the progress bar if it exists
+        var progressContainer = currentCardElement.querySelector('.progress-container');
+        if (progressContainer) {
+            var progressPercentage = this.card.getProgressPercentage();
+            var progressBar = progressContainer.querySelector('.progress-bar');
+            if (progressBar && progressPercentage > 0) {
+                progressBar.style.width = progressPercentage + '%';
+            } else if (progressPercentage === 0 && progressContainer.parentNode) {
+                progressContainer.remove();
+            }
+        } else if (this.card.getProgressPercentage() > 0) {
+            // Add progress bar if it doesn't exist but should
+            this.addProgressBar(currentCardElement);
+        }
+        
+        // Update card title
+        var cardTitle = currentCardElement.querySelector('.card-title');
+        if (cardTitle) {
+            cardTitle.textContent = this.card.title;
+        }
+    };
+
+    // Helper method to add progress bar
+    CardController.prototype.addProgressBar = function(cardElement) {
+        var progressPercentage = this.card.getProgressPercentage();
+        if (progressPercentage > 0) {
+            var progressHTML = '<div class="progress-container">' +
+                '<div class="progress-bar" style="width: ' + progressPercentage + '%"></div>' +
+            '</div>';
+            
+            var cardHeader = cardElement.querySelector('.card-header');
+            if (cardHeader && cardHeader.nextSibling) {
+                cardHeader.insertAdjacentHTML('afterend', progressHTML);
+            }
+        }
+    };
+
+    // Update the updateCardTitle method to use the more efficient refresh
+    CardController.prototype.updateCardTitle = function(title) {
+        this.card.title = title;
+        this.refreshCardView(); // Use the efficient refresh instead of full re-render
+    };
+
+    CardController.prototype.updateColumn = function(newColumnId) {
+        this.columnId = newColumnId;
+    };
+
+    // Update the addItem method to use efficient refresh
     CardController.prototype.addItem = function(type, data) {
         var newItem;
         
@@ -221,58 +318,28 @@ var CardController = (function() {
         this.card.addItem(newItem);
         this.createItemController(newItem);
         
-        // Save to storage and refresh the card view
+        // Save to storage
         this.boardController.handleItemUpdate(this.card.id, this.columnId);
         
-        // Re-render the specific card to show the new item
+        // Use efficient refresh instead of full re-render
         this.refreshCardView();
     };
 
-    // New method to refresh only this card's view
-    CardController.prototype.refreshCardView = function() {
-        // Remove the current card element
-        var currentCardElement = document.querySelector('[data-card-id="' + this.card.id + '"]');
-        if (currentCardElement) {
-            currentCardElement.remove();
-        }
-        
-        // Re-render the card
-        this.view.render(this.card, this.columnId);
-        
-        // Re-setup event listeners for the new card element
-        this.setupEventListeners();
-        
-        // Re-setup item controllers for the new card element
-        this.setupItemControllers();
-    };
-
-    CardController.prototype.updateCardTitle = function(title) {
-        this.card.title = title;
-        
-        // Instead of just updating the title, refresh the entire card view
-        // This ensures progress bars and other elements are also updated
-        this.refreshCardView();
-    };
-
-    CardController.prototype.updateColumn = function(newColumnId) {
-        this.columnId = newColumnId;
-    };
-
+    // Update deleteItem to use efficient approach
     CardController.prototype.deleteItem = function(itemId) {
         this.card.deleteItem(itemId);
         delete this.itemControllers[itemId];
         this.boardController.handleItemUpdate(this.card.id, this.columnId);
         
-        // Refresh the card view to reflect the deletion
+        // Use efficient refresh instead of full re-render
         this.refreshCardView();
     };
 
     CardController.prototype.updateItem = function(itemId, updatedItem) {
-        // Find and update the item in the card
         var itemIndex = this.card.items.findIndex(function(item) {
             return item.id === itemId;
         });
-        
+
         if (itemIndex !== -1) {
             // Update the item data
             for (var key in updatedItem) {
@@ -280,15 +347,15 @@ var CardController = (function() {
                     this.card.items[itemIndex][key] = updatedItem[key];
                 }
             }
-            
+
             // Update the item controller if it exists
             if (this.itemControllers[itemId]) {
                 this.itemControllers[itemId].item = this.card.items[itemIndex];
             }
-            
+
             this.boardController.handleItemUpdate(this.card.id, this.columnId);
-            
-            // Refresh the card view to reflect the update
+
+            // Use efficient refresh instead of full re-render
             this.refreshCardView();
         }
     };

@@ -4,20 +4,16 @@ var ItemView = (function() {
     function ItemView() {
         // Constructor if needed
     }
-
+    
     ItemView.prototype.render = function(item, cardId) {
-        var itemsContainer = document.getElementById('items-' + cardId);
-        if (!itemsContainer) return;
-        
-        var itemElement = this.createItemElement(item);
-        itemsContainer.appendChild(itemElement);
+        return this.createItemElement(item);
     };
 
     ItemView.prototype.createItemElement = function(item) {
         var itemDiv = document.createElement('div');
         itemDiv.className = 'item';
         itemDiv.setAttribute('data-item-id', item.id);
-        itemDiv.draggable = true;
+        itemDiv.draggable = true; // Enable dragging for items
         
         itemDiv.innerHTML = this.renderItemContent(item);
         
@@ -25,18 +21,25 @@ var ItemView = (function() {
     };
 
     ItemView.prototype.renderItemContent = function(item) {
+        var contentHTML = '';
         switch (item.type) {
             case 'text':
-                return this.renderTextItem(item);
+                contentHTML = this.renderTextItem(item);
+                break;
             case 'description':
-                return this.renderDescriptionItem(item);
+                contentHTML = this.renderDescriptionItem(item);
+                break;
             case 'attachment':
-                return this.renderAttachmentItem(item);
+                contentHTML = this.renderAttachmentItem(item);
+                break;
             case 'checklist':
-                return this.renderChecklistItem(item);
+                contentHTML = this.renderChecklistItem(item);
+                break;
             default:
-                return '';
+                contentHTML = '';
         }
+
+        return contentHTML;
     };
 
     ItemView.prototype.renderTextItem = function(item) {
@@ -48,10 +51,10 @@ var ItemView = (function() {
                     '</div>' +
                 '</div>' +
                 '<div class="item-content">' +
-                    '<div class="item-text">' + item.data.text + '</div>' +
+                    '<div class="item-text">' + (item.data.text || '') + '</div>' +
                 '</div>' +
-                '<div class="edit-item-form">' +
-                    '<input type="text" class="item-input" value="' + item.data.text + '" placeholder="Enter text">' +
+                '<div class="edit-item-form" style="display: none;">' +
+                    '<input type="text" class="item-input" value="' + (item.data.text || '') + '" placeholder="Enter text">' +
                     '<div class="edit-item-buttons">' +
                         '<button class="save-item-btn">Save</button>' +
                         '<button class="cancel-edit-item-btn">Cancel</button>' +
@@ -110,25 +113,31 @@ var ItemView = (function() {
     };
 
     ItemView.prototype.renderChecklistItem = function(item) {
-        var totalTasks = item.data.tasks.length;
-        var completedTasks = item.data.tasks.filter(function(task) {
+        var totalTasks = item.data.tasks ? item.data.tasks.length : 0;
+        var completedTasks = item.data.tasks ? item.data.tasks.filter(function(task) {
             return task.completed;
-        }).length;
+        }).length : 0;
         var checklistProgress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
         
-        var tasksHTML = item.data.tasks.map(function(task) {
-            return '<div class="checklist-item" data-task-id="' + task.id + '">' +
-                        '<input type="checkbox" class="checklist-checkbox" ' + (task.completed ? 'checked' : '') + '>' +
-                        '<span class="checklist-text ' + (task.completed ? 'completed' : '') + '">' + task.text + '</span>' +
-                    '</div>';
-        }).join('');
+        var tasksHTML = '';
+        if (item.data.tasks) {
+            tasksHTML = item.data.tasks.map(function(task) {
+                return '<div class="checklist-item" data-task-id="' + task.id + '">' +
+                            '<input type="checkbox" class="checklist-checkbox" ' + (task.completed ? 'checked' : '') + '>' +
+                            '<span class="checklist-text ' + (task.completed ? 'completed' : '') + '">' + task.text + '</span>' +
+                        '</div>';
+            }).join('');
+        }
         
-        var editTasksHTML = item.data.tasks.map(function(task, index) {
-            return '<div class="checklist-item-input">' +
-                        '<input type="text" value="' + task.text + '" placeholder="Task ' + (index + 1) + '">' +
-                        '<button type="button" class="remove-checklist-item">❌</button>' +
-                    '</div>';
-        }).join('');
+        var editTasksHTML = '';
+        if (item.data.tasks) {
+            editTasksHTML = item.data.tasks.map(function(task, index) {
+                return '<div class="checklist-item-input">' +
+                            '<input type="text" value="' + (task.text || '') + '" placeholder="Task ' + (index + 1) + '">' +
+                            '<button type="button" class="remove-checklist-item">❌</button>' +
+                        '</div>';
+            }).join('');
+        }
         
         return '<div class="item-header">' +
                     '<span class="item-type">Checklist</span>' +
@@ -138,14 +147,14 @@ var ItemView = (function() {
                     '</div>' +
                 '</div>' +
                 '<div class="item-content">' +
-                    '<div class="item-text">' + item.data.title + '</div>' +
+                    '<div class="item-text">' + (item.data.title || '') + '</div>' +
                     '<div class="checklist">' +
                         '<div class="checklist-title">Progress: ' + completedTasks + '/' + totalTasks + ' (' + checklistProgress + '%)</div>' +
                         tasksHTML +
                     '</div>' +
                 '</div>' +
-                '<div class="edit-item-form">' +
-                    '<input type="text" class="item-input" value="' + item.data.title + '" placeholder="Checklist title">' +
+                '<div class="edit-item-form" style="display: none;">' +
+                    '<input type="text" class="item-input" value="' + (item.data.title || '') + '" placeholder="Checklist title">' +
                     '<div class="checklist-items-container">' +
                         editTasksHTML +
                     '</div>' +
@@ -157,22 +166,28 @@ var ItemView = (function() {
                 '</div>';
     };
 
-    ItemView.prototype.openEditForm = function(item) {
-        var itemElement = document.querySelector('[data-item-id="' + item.id + '"]');
+    ItemView.prototype.openEditForm = function(itemElement) {
+        if (!itemElement) return;
+        
         var contentElement = itemElement.querySelector('.item-content');
         var editForm = itemElement.querySelector('.edit-item-form');
         
-        contentElement.style.display = 'none';
-        editForm.style.display = 'block';
+        if (contentElement && editForm) {
+            contentElement.style.display = 'none';
+            editForm.style.display = 'block';
+        }
     };
 
-    ItemView.prototype.closeEditForm = function(itemId) {
-        var itemElement = document.querySelector('[data-item-id="' + itemId + '"]');
+    ItemView.prototype.closeEditForm = function(itemElement) {
+        if (!itemElement) return;
+
         var contentElement = itemElement.querySelector('.item-content');
         var editForm = itemElement.querySelector('.edit-item-form');
-        
-        contentElement.style.display = 'block';
-        editForm.style.display = 'none';
+
+        if (contentElement && editForm) {
+            contentElement.style.display = 'block';
+            editForm.style.display = 'none';
+        }
     };
 
     return ItemView;

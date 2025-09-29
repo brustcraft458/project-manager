@@ -234,3 +234,23 @@
     font-size: 14px;
     padding: 6px 12px;
 }
+
+
+.item.dragging {
+    opacity: 0.5;
+    background-color: #f0f0f0;
+}
+
+.item.drag-over {
+    border: 2px dashed #007bff;
+    background-color: #e3f2fd;
+}
+
+.item {
+    transition: all 0.2s ease;
+    cursor: grab;
+}
+
+.item:active {
+    cursor: grabbing;
+}
