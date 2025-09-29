@@ -1,0 +1,75 @@
+.card {
+    background-color: white;
+    border-radius: 3px;
+    padding: 10px;
+    box-shadow: 0 1px 0 rgba(9, 30, 66, 0.25);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.card-title {
+    font-weight: 600;
+    font-size: 14px;
+    flex-grow: 1;
+    margin-right: 10px;
+    word-break: break-word;
+}
+
+.card-actions {
+    display: flex;
+    gap: 5px;
+}
+
+.card-action-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #5e6c84;
+    font-size: 14px;
+    padding: 2px 4px;
+    border-radius: 3px;
+}
+
+.card-action-btn:hover {
+    background-color: rgba(9, 30, 66, 0.08);
+    color: #172b4d;
+}
+
+.progress-container {
+    height: 6px;
+    background-color: #e0e0e0;
+    border-radius: 3px;
+    margin-top: 5px;
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    background-color: #5aac44;
+    border-radius: 3px;
+    width: 0%;
+    transition: width 0.3s ease;
+}
+
+.add-item-placeholder {
+    color: #5e6c84;
+    font-size: 14px;
+    padding: 8px;
+    cursor: pointer;
+    border-radius: 3px;
+    text-align: center;
+    border: 1px dashed #dfe1e6;
+}
+
+.add-item-placeholder:hover {
+    background-color: rgba(9, 30, 66, 0.08);
+    color: #172b4d;
+}

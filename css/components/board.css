@@ -1,0 +1,38 @@
+.board {
+    display: flex;
+    gap: 15px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+}
+
+.column {
+    background-color: #ebecf0;
+    border-radius: 3px;
+    min-width: 300px;
+    max-width: 300px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.column-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 8px;
+    margin-bottom: 5px;
+}
+
+.column-title {
+    font-weight: 600;
+    font-size: 14px;
+    color: #5e6c84;
+}
+
+.cards-container {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 10px;
+}
