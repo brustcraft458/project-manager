@@ -6,11 +6,11 @@
     <title>Himatif Project Plan</title>
     
     <!-- CSS Files -->
-    <link rel="stylesheet" href="css/app.css">
-    <link rel="stylesheet" href="css/components/board.css">
-    <link rel="stylesheet" href="css/components/card.css">
-    <link rel="stylesheet" href="css/components/modal.css">
-    <link rel="stylesheet" href="css/components/item.css">
+    <link rel="stylesheet" href="{{ url('css/app.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/board.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/card.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/modal.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/item.css') }}">
 </head>
 <body>
     <div class="container">
@@ -40,16 +40,16 @@
     </div>
 
     <!-- Scripts -->
-    <script src="js/utils/Storage.js"></script>
-    <script src="js/models/Board.js"></script>
-    <script src="js/models/Card.js"></script>
-    <script src="js/models/Item.js"></script>
-    <script src="js/views/BoardView.js"></script>
-    <script src="js/views/CardView.js"></script>
-    <script src="js/views/ItemView.js"></script>
-    <script src="js/utils/DragDrop.js"></script>
-    <script src="js/utils/ItemDragDrop.js"></script>
-    <script src="js/controllers/BoardController.js"></script>
-    <script src="js/app.js"></script>
+    <script src="{{ url('js/utils/Storage.js') }}"></script>
+    <script src="{{ url('js/models/Board.js') }}"></script>
+    <script src="{{ url('js/models/Card.js') }}"></script>
+    <script src="{{ url('js/models/Item.js') }}"></script>
+    <script src="{{ url('js/views/BoardView.js') }}"></script>
+    <script src="{{ url('js/views/CardView.js') }}"></script>
+    <script src="{{ url('js/views/ItemView.js') }}"></script>
+    <script src="{{ url('js/utils/DragDrop.js') }}"></script>
+    <script src="{{ url('js/utils/ItemDragDrop.js') }}"></script>
+    <script src="{{ url('js/controllers/BoardController.js') }}"></script>
+    <script src="{{ url('js/app.js') }}"></script>
 </body>
 </html>
