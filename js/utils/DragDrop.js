@@ -3,6 +3,8 @@ var DragDrop = (function() {
     
     function DragDrop() {
         this.boardController = null;
+        this.draggedCard = null;
+        this.dragOverColumn = null;
     }
 
     DragDrop.prototype.init = function(boardController) {
@@ -15,15 +17,14 @@ var DragDrop = (function() {
         var self = this;
         
         document.addEventListener('dragstart', function(e) {
-            // Only handle card drag events, ignore item drag events
-            if (e.target.classList.contains('card') && !e.target.classList.contains('item')) {
-                self.handleCardDragStart(e);
+            var card = e.target.closest('.card');
+            if (card && !e.target.classList.contains('item')) {
+                self.handleCardDragStart(e, card);
             }
         });
 
         document.addEventListener('dragend', function(e) {
-            // Only handle card drag events, ignore item drag events
-            if (e.target.classList.contains('card') && !e.target.classList.contains('item')) {
+            if (self.draggedCard) {
                 self.handleCardDragEnd(e);
             }
         });
@@ -31,72 +32,96 @@ var DragDrop = (function() {
 
     DragDrop.prototype.setupColumnDropZones = function() {
         var self = this;
-        var columns = document.querySelectorAll('.column');
+        var board = document.getElementById('board');
         
-        columns.forEach(function(column) {
-            column.addEventListener('dragover', self.handleColumnDragOver);
-            column.addEventListener('dragenter', self.handleColumnDragEnter);
-            column.addEventListener('dragleave', self.handleColumnDragLeave);
-            column.addEventListener('drop', function(e) {
-                self.handleColumnDrop(e);
-            });
+        // Use event delegation for dynamic columns
+        board.addEventListener('dragover', function(e) {
+            var column = e.target.closest('.column');
+            if (column) {
+                self.handleColumnDragOver(e, column);
+            }
+        });
+        
+        board.addEventListener('dragenter', function(e) {
+            var column = e.target.closest('.column');
+            if (column && column !== self.dragOverColumn) {
+                self.handleColumnDragEnter(e, column);
+            }
+        });
+        
+        board.addEventListener('dragleave', function(e) {
+            var column = e.target.closest('.column');
+            if (column && !column.contains(e.relatedTarget)) {
+                self.handleColumnDragLeave(e, column);
+            }
+        });
+        
+        board.addEventListener('drop', function(e) {
+            var column = e.target.closest('.column');
+            if (column) {
+                self.handleColumnDrop(e, column);
+            }
         });
     };
 
-    DragDrop.prototype.handleCardDragStart = function(e) {
-        // Make sure we're only dragging cards, not items
-        if (!e.target.classList.contains('card') || e.target.classList.contains('item')) {
-            return;
-        }
+    DragDrop.prototype.handleCardDragStart = function(e, card) {
+        this.draggedCard = card;
+        var cardId = card.getAttribute('data-card-id');
+        var sourceColumn = card.closest('.column').getAttribute('data-column');
         
-        e.dataTransfer.setData('text/plain', e.target.getAttribute('data-card-id'));
-        e.dataTransfer.setData('text/column', e.target.closest('.column').getAttribute('data-column'));
-        e.target.classList.add('dragging');
+        e.dataTransfer.setData('text/plain', cardId);
+        e.dataTransfer.setData('text/column', sourceColumn);
         
-        // Set drag image to be the card itself
-        e.dataTransfer.setDragImage(e.target, e.target.offsetWidth / 2, e.target.offsetHeight / 2);
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        
+        // Add slight delay for better visual feedback
+        setTimeout(() => {
+            card.style.opacity = '0.4';
+        }, 0);
     };
 
     DragDrop.prototype.handleCardDragEnd = function(e) {
-        // Make sure we're only handling cards, not items
-        if (!e.target.classList.contains('card') || e.target.classList.contains('item')) {
-            return;
+        if (this.draggedCard) {
+            this.draggedCard.classList.remove('dragging');
+            this.draggedCard.style.opacity = '1';
+            this.draggedCard = null;
         }
         
-        e.target.classList.remove('dragging');
-        
-        // Remove drag-over class from all columns
-        document.querySelectorAll('.column').forEach(function(col) {
+        // Clean up all drag-over states
+        document.querySelectorAll('.column.drag-over').forEach(function(col) {
             col.classList.remove('drag-over');
         });
+        this.dragOverColumn = null;
     };
 
-    DragDrop.prototype.handleColumnDragOver = function(e) {
+    DragDrop.prototype.handleColumnDragOver = function(e, column) {
         e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
     };
 
-    DragDrop.prototype.handleColumnDragEnter = function(e) {
+    DragDrop.prototype.handleColumnDragEnter = function(e, column) {
         e.preventDefault();
-        e.target.closest('.column').classList.add('drag-over');
+        this.dragOverColumn = column;
+        column.classList.add('drag-over');
     };
 
-    DragDrop.prototype.handleColumnDragLeave = function(e) {
-        // Only remove class if leaving the column (not just moving between children)
-        if (!e.currentTarget.contains(e.relatedTarget)) {
-            e.currentTarget.classList.remove('drag-over');
+    DragDrop.prototype.handleColumnDragLeave = function(e, column) {
+        if (!column.contains(e.relatedTarget)) {
+            column.classList.remove('drag-over');
+            this.dragOverColumn = null;
         }
     };
 
-    DragDrop.prototype.handleColumnDrop = function(e) {
+    DragDrop.prototype.handleColumnDrop = function(e, column) {
         e.preventDefault();
-        var column = e.currentTarget;
         column.classList.remove('drag-over');
+        this.dragOverColumn = null;
         
         var cardId = e.dataTransfer.getData('text/plain');
         var sourceColumn = e.dataTransfer.getData('text/column');
         var targetColumn = column.getAttribute('data-column');
         
-        // Additional safety check to ensure we have valid data
         if (cardId && sourceColumn && targetColumn && sourceColumn !== targetColumn) {
             this.boardController.moveCard(cardId, sourceColumn, targetColumn);
         }

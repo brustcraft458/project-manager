@@ -7,7 +7,6 @@ var Item = (function() {
         this.data = data;
     }
 
-    // Static methods to create different types of items
     Item.createText = function(text) {
         return new Item(Date.now().toString(), 'text', { text: text });
     };

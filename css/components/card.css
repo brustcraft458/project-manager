@@ -73,3 +73,49 @@
     background-color: rgba(9, 30, 66, 0.08);
     color: #172b4d;
 }
+
+/* Item Drag and Drop Styles */
+.item.dragging {
+    opacity: 0.6;
+    transform: rotate(5deg);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+}
+
+.item.drag-over {
+    border: 2px dashed #2196F3;
+    background-color: rgba(33, 150, 243, 0.1);
+}
+
+.item.drop-above {
+    border-top: 3px solid #4CAF50;
+    margin-top: 2px;
+}
+
+.item.drop-below {
+    border-bottom: 3px solid #4CAF50;
+    margin-bottom: 2px;
+}
+
+.items-container.drag-over-empty {
+    min-height: 60px;
+    border: 2px dashed #FF9800;
+    background-color: rgba(255, 152, 0, 0.1);
+    border-radius: 4px;
+    margin: 5px;
+    transition: all 0.2s ease;
+}
+
+/* Smooth transitions for drag operations */
+.item {
+    transition: all 0.2s ease;
+    cursor: grab;
+}
+
+.item:active {
+    cursor: grabbing;
+}
+
+.items-container {
+    transition: all 0.2s ease;
+    min-height: 10px;
+}

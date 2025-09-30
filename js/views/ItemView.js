@@ -1,118 +1,100 @@
 var ItemView = (function() {
     'use strict';
     
-    function ItemView() {
-        // Constructor if needed
-    }
+    function ItemView() {}
     
-    ItemView.prototype.render = function(item, cardId) {
-        return this.createItemElement(item);
-    };
-
-    ItemView.prototype.createItemElement = function(item) {
-        var itemDiv = document.createElement('div');
-        itemDiv.className = 'item';
-        itemDiv.setAttribute('data-item-id', item.id);
-        itemDiv.draggable = true; // Enable dragging for items
-        
-        itemDiv.innerHTML = this.renderItemContent(item);
-        
-        return itemDiv;
-    };
-
-    ItemView.prototype.renderItemContent = function(item) {
-        var contentHTML = '';
+    ItemView.prototype.generateItemHTML = function(item, cardId) {
         switch (item.type) {
             case 'text':
-                contentHTML = this.renderTextItem(item);
-                break;
+                return this.generateTextItemHTML(item, cardId);
             case 'description':
-                contentHTML = this.renderDescriptionItem(item);
-                break;
+                return this.generateDescriptionItemHTML(item, cardId);
             case 'attachment':
-                contentHTML = this.renderAttachmentItem(item);
-                break;
+                return this.generateAttachmentItemHTML(item, cardId);
             case 'checklist':
-                contentHTML = this.renderChecklistItem(item);
-                break;
+                return this.generateChecklistItemHTML(item, cardId);
             default:
-                contentHTML = '';
+                return '';
         }
-
-        return contentHTML;
     };
 
-    ItemView.prototype.renderTextItem = function(item) {
-        return '<div class="item-header">' +
-                    '<span class="item-type">Text</span>' +
-                    '<div>' +
-                        '<button class="card-action-btn edit-item-btn">✏️</button>' +
-                        '<button class="card-action-btn delete-item-btn">🗑️</button>' +
+    ItemView.prototype.generateTextItemHTML = function(item, cardId) {
+        return '<div class="item" data-item-id="' + item.id + '" draggable="true">' +
+                    '<div class="item-header">' +
+                        '<span class="item-type">Text</span>' +
+                        '<div>' +
+                            '<button class="card-action-btn edit-item-btn">✏️</button>' +
+                            '<button class="card-action-btn delete-item-btn">🗑️</button>' +
+                        '</div>' +
                     '</div>' +
-                '</div>' +
-                '<div class="item-content">' +
-                    '<div class="item-text">' + (item.data.text || '') + '</div>' +
-                '</div>' +
-                '<div class="edit-item-form" style="display: none;">' +
-                    '<input type="text" class="item-input" value="' + (item.data.text || '') + '" placeholder="Enter text">' +
-                    '<div class="edit-item-buttons">' +
-                        '<button class="save-item-btn">Save</button>' +
-                        '<button class="cancel-edit-item-btn">Cancel</button>' +
+                    '<div class="item-content">' +
+                        '<div class="item-text">' + this.escapeHTML(item.data.text) + '</div>' +
+                    '</div>' +
+                    '<div class="edit-item-form" style="display: none;">' +
+                        '<input type="text" class="item-input" value="' + this.escapeHTML(item.data.text) + '" placeholder="Enter text">' +
+                        '<div class="edit-item-buttons">' +
+                            '<button class="save-item-btn">Save</button>' +
+                            '<button class="cancel-edit-item-btn">Cancel</button>' +
+                        '</div>' +
                     '</div>' +
                 '</div>';
     };
 
-    ItemView.prototype.renderDescriptionItem = function(item) {
-        return '<div class="item-header">' +
-                    '<span class="item-type">Description</span>' +
-                    '<div>' +
-                        '<button class="card-action-btn edit-item-btn">✏️</button>' +
-                        '<button class="card-action-btn delete-item-btn">🗑️</button>' +
+    ItemView.prototype.generateDescriptionItemHTML = function(item, cardId) {
+        return '<div class="item" data-item-id="' + item.id + '" draggable="true">' +
+                    '<div class="item-header">' +
+                        '<span class="item-type">Description</span>' +
+                        '<div>' +
+                            '<button class="card-action-btn edit-item-btn">✏️</button>' +
+                            '<button class="card-action-btn delete-item-btn">🗑️</button>' +
+                        '</div>' +
                     '</div>' +
-                '</div>' +
-                '<div class="item-content">' +
-                    '<div class="item-description">' + item.data.description + '</div>' +
-                '</div>' +
-                '<div class="edit-item-form">' +
-                    '<textarea class="item-textarea" placeholder="Description">' + item.data.description + '</textarea>' +
-                    '<div class="edit-item-buttons">' +
-                        '<button class="save-item-btn">Save</button>' +
-                        '<button class="cancel-edit-item-btn">Cancel</button>' +
+                    '<div class="item-content">' +
+                        '<div class="item-description">' + this.escapeHTML(item.data.description) + '</div>' +
+                    '</div>' +
+                    '<div class="edit-item-form" style="display: none;">' +
+                        '<textarea class="item-textarea" placeholder="Description">' + this.escapeHTML(item.data.description) + '</textarea>' +
+                        '<div class="edit-item-buttons">' +
+                            '<button class="save-item-btn">Save</button>' +
+                            '<button class="cancel-edit-item-btn">Cancel</button>' +
+                        '</div>' +
                     '</div>' +
                 '</div>';
     };
 
-    ItemView.prototype.renderAttachmentItem = function(item) {
+    ItemView.prototype.generateAttachmentItemHTML = function(item, cardId) {
         var isImage = /\.(jpg|jpeg|png|gif|bmp|svg|webp)$/i.test(item.data.url);
         var imageHTML = isImage ? 
-            '<img src="' + item.data.url + '" alt="' + item.data.name + '" class="attachment-image">' : '';
-        
-        return '<div class="item-header">' +
-                    '<span class="item-type">Attachment</span>' +
-                    '<div>' +
-                        '<button class="card-action-btn edit-item-btn">✏️</button>' +
-                        '<button class="card-action-btn delete-item-btn">🗑️</button>' +
+            '<img src="' + this.escapeHTML(item.data.url) + '" alt="' + this.escapeHTML(item.data.name) + '" class="attachment-image">' : '';
+
+        return '<div class="item" data-item-id="' + item.id + '" draggable="true">' +
+                    '<div class="item-header">' +
+                        '<span class="item-type">Attachment</span>' +
+                        '<div>' +
+                            '<button class="card-action-btn edit-item-btn">✏️</button>' +
+                            '<button class="card-action-btn delete-item-btn">🗑️</button>' +
+                        '</div>' +
                     '</div>' +
-                '</div>' +
-                '<div class="item-content">' +
-                    '<div class="item-text">' + item.data.name + '</div>' +
-                    '<div class="item-attachment">' +
-                        '<span class="attachment-icon">📎</span>' +
-                        '<a href="' + item.data.url + '" target="_blank" class="attachment-link">' + item.data.url + '</a>' +
-                        imageHTML +
+                    '<div class="item-content">' +
+                        '<div class="item-text">' + this.escapeHTML(item.data.name) + '</div>' +
+                        '<div class="item-attachment">' +
+                            '<span class="attachment-icon">📎</span>' +
+                            '<a href="' + this.escapeHTML(item.data.url) + '" target="_blank" class="attachment-link">' + this.escapeHTML(item.data.url) + '</a>' +
+                            imageHTML +
+                        '</div>' +
                     '</div>' +
-                '</div>' +
-                '<div class="edit-item-form">' +
-                    '<input type="text" class="item-input" value="' + item.data.name + '" placeholder="File name">' +
-                    '<input type="text" class="item-input" value="' + item.data.url + '" placeholder="URL">' +
-                    '<div class="edit-item-buttons">' +
-                        '<button class="save-item-btn">Save</button>' +
-                        '<button class="cancel-edit-item-btn">Cancel</button>' +
+                    '<div class="edit-item-form" style="display: none;">' +
+                        '<input type="text" class="item-input" value="' + this.escapeHTML(item.data.name) + '" placeholder="File name">' +
+                        '<input type="text" class="item-input" value="' + this.escapeHTML(item.data.url) + '" placeholder="URL">' +
+                        '<div class="edit-item-buttons">' +
+                            '<button class="save-item-btn">Save</button>' +
+                            '<button class="cancel-edit-item-btn">Cancel</button>' +
+                        '</div>' +
                     '</div>' +
                 '</div>';
     };
 
-    ItemView.prototype.renderChecklistItem = function(item) {
+    ItemView.prototype.generateChecklistItemHTML = function(item, cardId) {
         var totalTasks = item.data.tasks ? item.data.tasks.length : 0;
         var completedTasks = item.data.tasks ? item.data.tasks.filter(function(task) {
             return task.completed;
@@ -124,70 +106,60 @@ var ItemView = (function() {
             tasksHTML = item.data.tasks.map(function(task) {
                 return '<div class="checklist-item" data-task-id="' + task.id + '">' +
                             '<input type="checkbox" class="checklist-checkbox" ' + (task.completed ? 'checked' : '') + '>' +
-                            '<span class="checklist-text ' + (task.completed ? 'completed' : '') + '">' + task.text + '</span>' +
+                            '<span class="checklist-text ' + (task.completed ? 'completed' : '') + '">' + 
+                                this.escapeHTML(task.text) + 
+                            '</span>' +
                         '</div>';
-            }).join('');
+            }.bind(this)).join('');
         }
         
         var editTasksHTML = '';
         if (item.data.tasks) {
             editTasksHTML = item.data.tasks.map(function(task, index) {
                 return '<div class="checklist-item-input">' +
-                            '<input type="text" value="' + (task.text || '') + '" placeholder="Task ' + (index + 1) + '">' +
+                            '<input type="text" value="' + this.escapeHTML(task.text) + '" placeholder="Task ' + (index + 1) + '">' +
                             '<button type="button" class="remove-checklist-item">❌</button>' +
                         '</div>';
-            }).join('');
+            }.bind(this)).join('');
         }
         
-        return '<div class="item-header">' +
-                    '<span class="item-type">Checklist</span>' +
-                    '<div>' +
-                        '<button class="card-action-btn edit-item-btn">✏️</button>' +
-                        '<button class="card-action-btn delete-item-btn">🗑️</button>' +
+        return '<div class="item" data-item-id="' + item.id + '" draggable="true">' +
+                    '<div class="item-header">' +
+                        '<span class="item-type">Checklist</span>' +
+                        '<div>' +
+                            '<button class="card-action-btn edit-item-btn">✏️</button>' +
+                            '<button class="card-action-btn delete-item-btn">🗑️</button>' +
+                        '</div>' +
                     '</div>' +
-                '</div>' +
-                '<div class="item-content">' +
-                    '<div class="item-text">' + (item.data.title || '') + '</div>' +
-                    '<div class="checklist">' +
-                        '<div class="checklist-title">Progress: ' + completedTasks + '/' + totalTasks + ' (' + checklistProgress + '%)</div>' +
-                        tasksHTML +
+                    '<div class="item-content">' +
+                        '<div class="item-text">' + this.escapeHTML(item.data.title) + '</div>' +
+                        '<div class="checklist">' +
+                            '<div class="checklist-title">Progress: ' + completedTasks + '/' + totalTasks + ' (' + checklistProgress + '%)</div>' +
+                            tasksHTML +
+                        '</div>' +
                     '</div>' +
-                '</div>' +
-                '<div class="edit-item-form" style="display: none;">' +
-                    '<input type="text" class="item-input" value="' + (item.data.title || '') + '" placeholder="Checklist title">' +
-                    '<div class="checklist-items-container">' +
-                        editTasksHTML +
-                    '</div>' +
-                    '<button type="button" class="add-checklist-item-btn">+ Add Task</button>' +
-                    '<div class="edit-item-buttons">' +
-                        '<button class="save-item-btn">Save</button>' +
-                        '<button class="cancel-edit-item-btn">Cancel</button>' +
+                    '<div class="edit-item-form" style="display: none;">' +
+                        '<input type="text" class="item-input" value="' + this.escapeHTML(item.data.title) + '" placeholder="Checklist title">' +
+                        '<div class="checklist-items-container">' +
+                            editTasksHTML +
+                        '</div>' +
+                        '<button type="button" class="add-checklist-item-btn">+ Add Task</button>' +
+                        '<div class="edit-item-buttons">' +
+                            '<button class="save-item-btn">Save</button>' +
+                            '<button class="cancel-edit-item-btn">Cancel</button>' +
+                        '</div>' +
                     '</div>' +
                 '</div>';
     };
 
-    ItemView.prototype.openEditForm = function(itemElement) {
-        if (!itemElement) return;
-        
-        var contentElement = itemElement.querySelector('.item-content');
-        var editForm = itemElement.querySelector('.edit-item-form');
-        
-        if (contentElement && editForm) {
-            contentElement.style.display = 'none';
-            editForm.style.display = 'block';
-        }
-    };
-
-    ItemView.prototype.closeEditForm = function(itemElement) {
-        if (!itemElement) return;
-
-        var contentElement = itemElement.querySelector('.item-content');
-        var editForm = itemElement.querySelector('.edit-item-form');
-
-        if (contentElement && editForm) {
-            contentElement.style.display = 'block';
-            editForm.style.display = 'none';
-        }
+    ItemView.prototype.escapeHTML = function(str) {
+        if (!str) return '';
+        return str.toString()
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     };
 
     return ItemView;
