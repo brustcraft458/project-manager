@@ -27,8 +27,10 @@ Route::middleware('auth:sanctum')->group(function () {
     
     // Board data routes
     Route::post('/board/{board_id}/data', [BoardController::class, 'storeData']);
+    Route::get('/board/{board_id}/data', [BoardController::class, 'getData']); // Added getData route
     
     // Board access routes
     Route::get('/board/{board_id}/access', [BoardController::class, 'getAccess']);
+    Route::post('/board/{board_id}/access', [BoardController::class, 'storeAccess']); // Added POST route
     Route::put('/board/{board_id}/access', [BoardController::class, 'updateAccess']);
 });

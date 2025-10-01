@@ -37,12 +37,10 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'User created successfully',
-            'data' => [
-                'user' => $user,
-                'authorization' => [
-                    'token' => $token,
-                    'type' => 'Bearer',
-                ]
+            'user' => $user,
+            'authorization' => [
+                'token' => $token,
+                'type' => 'Bearer',
             ]
         ], 201);
     }
@@ -71,12 +69,10 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Login successful',
-            'data' => [
-                'user' => $user,
-                'authorization' => [
-                    'token' => $token,
-                    'type' => 'Bearer',
-                ]
+            'user' => $user,
+            'authorization' => [
+                'token' => $token,
+                'type' => 'Bearer',
             ]
         ]);
     }
@@ -95,7 +91,7 @@ class AuthController extends Controller
     {
         return response()->json([
             'message' => 'User retrieved successfully',
-            'data' => $request->user()
+            'user' => $request->user()
         ]);
     }
 }
