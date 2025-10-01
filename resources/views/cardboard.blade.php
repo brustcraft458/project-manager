@@ -42,15 +42,18 @@
     <!-- Scripts -->
     <script> var API_BASE_URL = "{{url('/api')}}"; </script>
     <script src="{{ url('js/utils/Storage.js') }}"></script>
-    <script src="{{ url('js/utils/Auth.js') }}"></script>
+    <script src="{{ url('js/models/Auth.js') }}"></script>
     <script src="{{ url('js/models/Board.js') }}"></script>
     <script src="{{ url('js/models/Card.js') }}"></script>
     <script src="{{ url('js/models/Item.js') }}"></script>
+    <script src="{{ url('js/views/HeaderView.js') }}"></script>
+    <script src="{{ url('js/views/AuthView.js') }}"></script>
     <script src="{{ url('js/views/BoardView.js') }}"></script>
     <script src="{{ url('js/views/CardView.js') }}"></script>
     <script src="{{ url('js/views/ItemView.js') }}"></script>
     <script src="{{ url('js/utils/DragDrop.js') }}"></script>
     <script src="{{ url('js/utils/ItemDragDrop.js') }}"></script>
+    <script src="{{ url('js/controllers/AuthController.js') }}"></script>
     <script src="{{ url('js/controllers/BoardController.js') }}"></script>
     <script src="{{ url('js/app.js') }}"></script>
 </body>
