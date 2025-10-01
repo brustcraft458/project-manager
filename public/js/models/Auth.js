@@ -12,13 +12,40 @@ var Auth = (function() {
     };
 
     Auth.prototype.loadFromStorage = function() {
-        var userData = this.storage.getJSON('currentUser');
-        var token = this.storage.get('authToken');
+        var self = this;
+        var userData = self.storage.getJSON('currentUser');
+        var token = self.storage.get('authToken');
         
         if (userData && token) {
-            this.currentUser = userData;
-            this.token = token;
-            this.setAuthHeader();
+            self.currentUser = userData;
+            self.token = token;
+            self.setAuthHeader();
+        }
+
+        // Silent Update
+        if (token) {
+            fetch(`${API_BASE_URL}/me`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'Authorization': 'Bearer ' + self.token
+                }
+            })
+            .then(function(response) {
+                if (!response.ok) {
+                    throw new Error('Api User Failed');
+                }
+                return response.json();
+            })
+            .then(function(data) {
+                if (data.user) {
+                    self.storage.setJSON('currentUser', data.user);
+                }
+            })
+            .catch(function(error) {
+                console.error(error);
+            });
         }
     };
 

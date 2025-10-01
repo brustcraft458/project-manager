@@ -16,7 +16,7 @@ var AuthView = (function() {
         this.modal.style.display = 'flex';
         this.modal.innerHTML = `
             <div class="modal-content">
-                <h2>Login to Himatif Project Plan</h2>
+                <h2>Login to Project Plan</h2>
                 <form id="loginForm">
                     <div class="form-group">
                         <label for="email">Email:</label>
