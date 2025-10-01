@@ -57,3 +57,52 @@
     background-color: rgba(9, 30, 66, 0.04);
     color: #172b4d;
 }
+
+/* Login modal styles */
+.form-group {
+    margin-bottom: 15px;
+    text-align: left;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: bold;
+}
+
+.logout-btn {
+    background: #dc3545;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-left: 15px;
+}
+
+.logout-btn:hover {
+    background: #c82333;
+}
+
+.user-info {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    color: #333;
+    font-weight: 500;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* Error message styles */
+#loginError {
+    background: #f8d7da;
+    color: #721c24;
+    padding: 10px;
+    border-radius: 4px;
+    border: 1px solid #f5c6cb;
+}

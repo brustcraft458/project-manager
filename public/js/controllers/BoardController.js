@@ -25,10 +25,13 @@ var BoardController = (function() {
     BoardController.prototype.setupEventListeners = function() {
         var self = this;
         
-        // Add card button
-        document.getElementById('addCardBtn').addEventListener('click', function() {
-            self.openCardModal();
-        });
+        // Add card button - only show if user is logged in
+        var addCardBtn = document.getElementById('addCardBtn');
+        if (addCardBtn) {
+            addCardBtn.addEventListener('click', function() {
+                self.openCardModal();
+            });
+        }
 
         // Card modal buttons
         document.getElementById('cancelCardBtn').addEventListener('click', function() {
