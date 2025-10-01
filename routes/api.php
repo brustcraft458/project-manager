@@ -1,0 +1,34 @@
+<?php
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BoardController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/health', function () {
+    return response()->json(['status' => 'OK']);
+});
+
+// Public routes
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/login', [AuthController::class, 'login']);
+
+// Protected routes
+Route::middleware('auth:sanctum')->group(function () {
+    // Auth routes
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/refresh', [AuthController::class, 'refresh']); // opsional, tergantung implementasi
+    Route::get('/me', [AuthController::class, 'me']);
+
+    // Board routes
+    Route::get('/board', [BoardController::class, 'index']);
+    Route::post('/board', [BoardController::class, 'store']);
+    Route::delete('/board/{board_id}', [BoardController::class, 'destroy']);
+    
+    // Board data routes
+    Route::post('/board/{board_id}/data', [BoardController::class, 'storeData']);
+    
+    // Board access routes
+    Route::get('/board/{board_id}/access', [BoardController::class, 'getAccess']);
+    Route::put('/board/{board_id}/access', [BoardController::class, 'updateAccess']);
+});
