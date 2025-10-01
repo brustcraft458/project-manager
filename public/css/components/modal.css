@@ -58,6 +58,11 @@
     color: #172b4d;
 }
 
+.modal-btn-danger {
+    background-color: #eb5a46; /* merah khas Trello */
+    color: white;
+}
+
 /* Login modal styles */
 .form-group {
     margin-bottom: 15px;

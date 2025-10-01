@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Plan</title>
+    
+    <!-- CSS Files -->
+    <link rel="stylesheet" href="{{ url('css/app.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/board.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/card.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/modal.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/item.css') }}">
+    <link rel="stylesheet" href="{{ url('css/components/board-list.css') }}">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Project Plan</h1>
+        </header>
+        
+        <div class="board-controls">
+            <button class="add-card-btn" id="createBoardBtn">
+                <i class="fas fa-plus"></i> Create New Board
+            </button>
+        </div>
+        
+        <div class="board-table-container mb-2">
+            <table id="boardsTable" class="display" style="width:100%">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Created At</th>
+                        <th>Updated At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- DataTable will populate this -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal for creating Board-->
+    <div class="modal" id="createBoardModal">
+        <div class="modal-content">
+            <h2 id="modalTitle">Add New Card</h2>
+            <input type="text" class="modal-input" id="boardNameInput" placeholder="Enter board name">
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-secondary" id="cancelBoardBtn">Cancel</button>
+                <button class="modal-btn modal-btn-primary" id="saveBoardBtn">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script>
+        // Define configuration as window properties (minimal safe usage)
+        window.API_BASE_URL = "{{ url('/api') }}";
+        window.BASE_URL = "{{ url('/') }}";
+    </script>
+    <script src="{{ url('js/utils/Storage.js') }}"></script>
+    <script src="{{ url('js/models/Auth.js') }}"></script>
+    <script src="{{ url('js/models/BoardList.js') }}"></script>
+    <script src="{{ url('js/views/HeaderView.js') }}"></script>
+    <script src="{{ url('js/views/AuthView.js') }}"></script>
+    <script src="{{ url('js/views/BoardListView.js') }}"></script>
+    <script src="{{ url('js/controllers/AuthController.js') }}"></script>
+    <script src="{{ url('js/controllers/BoardListController.js') }}"></script>
+    <script>
+        // Initialize the board list when DOM is loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            var authController = new AuthController();
+            authController.init();
+
+            // Create instances with dependency injection
+            var storage = new Storage();
+            var model = new BoardList(storage);
+            var view = new BoardListView();
+            var boardListController = new BoardListController(model, view);
+            boardListController.init();
+            
+            // For debugging only - remove in production
+            if (typeof console !== 'undefined') {
+                console.boardListController = boardListController;
+            }
+        });
+    </script>
+</body>
+</html>
