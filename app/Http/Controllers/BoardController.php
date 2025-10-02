@@ -413,6 +413,169 @@ class BoardController extends Controller
         }
     }
 
+    public function deleteAccess(Request $request, $boardId, $userId): JsonResponse
+    {
+        $board = Board::find($boardId);
+        if (!$board) {
+            return response()->json([
+                'message' => 'Board not found'
+            ], 404);
+        }
+    
+        // Check if current user has admin access to this board
+        $currentUserAccess = BoardAccess::where('board_id', $boardId)
+            ->where('user_id', Auth::id())
+            ->whereIn('permission', ['admin'])
+            ->first();
+    
+        if (!$currentUserAccess && !Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'message' => 'Unauthorized to delete board access'
+            ], 403);
+        }
+    
+        // Check if target user exists
+        $targetUser = User::find($userId);
+        if (!$targetUser) {
+            return response()->json([
+                'message' => 'Target user not found'
+            ], 404);
+        }
+    
+        // Prevent users from removing their own admin access if they're the only admin
+        if ((int) $userId === Auth::id()) {
+            $adminCount = BoardAccess::where('board_id', $boardId)
+                ->where('permission', 'admin')
+                ->count();
+        
+            if ($adminCount <= 1) {
+                return response()->json([
+                    'message' => 'Cannot remove your own admin access when you are the only admin'
+                ], 422);
+            }
+        }
+    
+        try {
+            $deleted = BoardAccess::where('board_id', $boardId)
+                ->where('user_id', $userId)
+                ->delete();
+        
+            if (!$deleted) {
+                return response()->json([
+                    'message' => 'Board access not found for this user'
+                ], 404);
+            }
+        
+            return response()->json([
+                'message' => 'Board access deleted successfully'
+            ]);
+        
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Failed to delete board access',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+    
+    public function storeBulkAccess(Request $request, $boardId): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'users' => 'required|array|min:1',
+            'users.*.user_id' => 'required|exists:users,id',
+            'users.*.permission' => 'required|in:read,edit,admin'
+        ]);
+    
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+    
+        $board = Board::find($boardId);
+        if (!$board) {
+            return response()->json([
+                'message' => 'Board not found'
+            ], 404);
+        }
+    
+        // Check if current user has admin access to this board
+        $currentUserAccess = BoardAccess::where('board_id', $boardId)
+            ->where('user_id', Auth::id())
+            ->whereIn('permission', ['admin'])
+            ->first();
+    
+        if (!$currentUserAccess && !Auth::user()->isSuperAdmin()) {
+            return response()->json([
+                'message' => 'Unauthorized to add bulk board access'
+            ], 403);
+        }
+    
+        try {
+            DB::beginTransaction();
+        
+            $results = [
+                'successful' => [],
+                'failed' => []
+            ];
+        
+            foreach ($request->users as $userAccess) {
+                $userId = $userAccess['user_id'];
+                $permission = $userAccess['permission'];
+            
+                // Check if target user exists
+                $targetUser = User::find($userId);
+                if (!$targetUser) {
+                    $results['failed'][] = [
+                        'user_id' => $userId,
+                        'reason' => 'User not found'
+                    ];
+                    continue;
+                }
+            
+                // Check if access already exists
+                $existingAccess = BoardAccess::where('board_id', $boardId)
+                    ->where('user_id', $userId)
+                    ->first();
+            
+                if ($existingAccess) {
+                    $results['failed'][] = [
+                        'user_id' => $userId,
+                        'reason' => 'Board access already exists for this user'
+                    ];
+                    continue;
+                }
+            
+                // Create new access
+                BoardAccess::create([
+                    'board_id' => $boardId,
+                    'user_id' => $userId,
+                    'permission' => $permission
+                ]);
+            
+                $results['successful'][] = [
+                    'user_id' => $userId,
+                    'permission' => $permission
+                ];
+            }
+        
+            DB::commit();
+        
+            return response()->json([
+                'message' => 'Bulk board access operation completed',
+                'results' => $results
+            ], 201);
+        
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'message' => 'Failed to process bulk board access',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
     private function sanitizeData($data)
     {
         if (is_array($data)) {

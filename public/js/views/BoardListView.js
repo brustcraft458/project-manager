@@ -176,13 +176,16 @@ var BoardListView = (function() {
     };
 
     BoardListView.prototype.generatePermissionDropdown = function(currentPermission, userId) {
+        var currentUser = this.getCurrentUser();
+        var isCurrentUser = currentUser && currentUser.id == userId;
+
         var options = {
-            'view': 'View Only',
+            'read': 'Read Only',
             'edit': 'Edit',
             'admin': 'Admin'
         };
         
-        var selectHtml = `<select class="permission-dropdown" data-user-id="${userId}">`;
+        var selectHtml = `<select class="permission-dropdown" data-user-id="${userId}" ${isCurrentUser ? 'disabled' : ''}>`;
         for (var permission in options) {
             var selected = permission === currentPermission ? 'selected' : '';
             selectHtml += `<option value="${permission}" ${selected}>${options[permission]}</option>`;
@@ -227,7 +230,7 @@ var BoardListView = (function() {
 
     BoardListView.prototype.getSelectedPermission = function() {
         var permissionSelect = document.getElementById('permissionSelect');
-        return permissionSelect ? permissionSelect.value : 'view';
+        return permissionSelect ? permissionSelect.value : 'read';
     };
 
     BoardListView.prototype.clearUserSelect = function() {
@@ -348,7 +351,7 @@ var BoardListView = (function() {
 
     BoardListView.prototype.generateUserPermissionDropdown = function(userId) {
         var options = {
-            'view': 'View Only',
+            'read': 'Read Only',
             'edit': 'Edit',
             'admin': 'Admin'
         };
@@ -369,12 +372,12 @@ var BoardListView = (function() {
 
     BoardListView.prototype.getBulkPermission = function() {
         var permissionSelect = document.getElementById('bulkPermissionSelect');
-        return permissionSelect ? permissionSelect.value : 'view';
+        return permissionSelect ? permissionSelect.value : 'read';
     };
 
     BoardListView.prototype.getUserPermission = function(userId) {
         var dropdown = document.querySelector(`.user-permission-dropdown[data-user-id="${userId}"]`);
-        return dropdown ? dropdown.value : 'view';
+        return dropdown ? dropdown.value : 'read';
     };
 
     BoardListView.prototype.updateSelectedCount = function() {

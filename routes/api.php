@@ -33,4 +33,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/board/{board_id}/access', [BoardController::class, 'getAccess']);
     Route::post('/board/{board_id}/access', [BoardController::class, 'storeAccess']); // Added POST route
     Route::put('/board/{board_id}/access', [BoardController::class, 'updateAccess']);
+    
+    // New board access routes
+    Route::delete('/board/{board_id}/access/{user_id}', [BoardController::class, 'deleteAccess']);
+    Route::post('/board/{board_id}/access/bulk', [BoardController::class, 'storeBulkAccess']);
 });

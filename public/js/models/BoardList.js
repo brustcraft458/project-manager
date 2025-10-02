@@ -587,7 +587,7 @@ var BoardList = (function() {
     };
 
     BoardList.prototype.validatePermission = function(permission) {
-        var validPermissions = ['view', 'edit', 'admin'];
+        var validPermissions = ['read', 'edit', 'admin'];
         if (!validPermissions.includes(permission)) {
             return 'Invalid permission. Must be one of: ' + validPermissions.join(', ');
         }
