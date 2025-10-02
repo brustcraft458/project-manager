@@ -57,9 +57,91 @@
         </div>
     </div>
 
+    <!-- Main Modal for managing Board Access -->
+    <div class="modal" id="boardAccessModal">
+        <div class="modal-content" style="width: 90%; max-width: 1000px;">
+            <h2 id="boardAccessModalTitle">Manage Board Access</h2>
+            
+            <!-- Current Users with Access -->
+            <div class="access-section">
+                <div class="section-header">
+                    <h3>Users with Access</h3>
+                    <button class="modal-btn modal-btn-primary" id="addUserAccessBtn">
+                        <i class="fas fa-plus"></i> Add Users
+                    </button>
+                </div>
+                <div class="table-container">
+                    <table id="currentAccessTable" class="display" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th>User ID</th>
+                                <th>Username</th>
+                                <th>Email</th>
+                                <th>Permission</th>
+                                <th>Added Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-secondary" id="closeBoardAccessBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Nested Modal for Adding Users -->
+    <div class="modal nested-modal" id="addUsersModal">
+        <div class="modal-content" style="width: 95%; max-width: 1200px;">
+            <h2>Add Users to Board</h2>
+
+            <!-- Users Table for Selection -->
+            <div class="table-section">
+                <div class="table-container">
+                    <table id="availableUsersTable" class="display" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th>
+                                    <input type="checkbox" id="selectAllUsers">
+                                </th>
+                                <th>User ID</th>
+                                <th>Username</th>
+                                <th>Email</th>
+                                <th>Add With Permission</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Will be populated by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Bulk Actions -->
+            <div class="bulk-actions">
+                <button class="modal-btn modal-btn-primary" id="addSelectedUsersBtn" disabled>
+                    <i class="fas fa-user-plus"></i> Add Selected Users
+                </button>
+                <span id="selectedCount">0 users selected</span>
+            </div>
+
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-secondary" id="saveAndCloseUsersBtn">Close</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Scripts -->
     <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
     <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/select/1.7.0/js/dataTables.select.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.datatables.net/select/1.7.0/css/select.dataTables.min.css">
     <script>
         // Define configuration as window properties (minimal safe usage)
         window.API_BASE_URL = "{{ url('/api') }}";
