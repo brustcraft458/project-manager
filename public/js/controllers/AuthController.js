@@ -20,24 +20,44 @@ var AuthController = (function() {
 
     AuthController.prototype.showLogin = function() {
         this.authView.renderLogin();
-        this.authView.bindLogin(this.handleLogin.bind(this));
+        this.authView.bindLogin(this.handleLogin.bind(this), this.handleRegister.bind(this));
     };
 
     AuthController.prototype.handleLogin = function(email, password) {
         var self = this;
         
         this.authView.setLoading(true);
-        this.authView.hideError();
+        this.authView.hideMessage();
         
         this.model.login(email, password)
             .then(function(response) {
                 self.authView.setLoading(false);
-                //self.handleSuccessfulLogin();
                 location.reload();
             })
-            .catch(function(error) {
+            .catch(function(response) {
                 self.authView.setLoading(false);
-                self.authView.showError('Login failed. Please check your credentials.');
+                self.authView.showError(response.message);
+            });
+    };
+
+    AuthController.prototype.handleRegister = function(username, email, password) {
+        var self = this;
+        
+        this.authView.setLoading(true);
+        this.authView.hideMessage();
+        
+        this.model.register(username, email, password)
+            .then(function(response) {
+                self.authView.setLoading(false);
+                self.authView.showSuccess('Registration successful! You can now login.');
+                // Switch back to login form after successful registration
+                setTimeout(() => {
+                    self.authView.showLoginForm();
+                }, 2000);
+            })
+            .catch(function(response) {
+                self.authView.setLoading(false);
+                self.authView.showError(response.message);
             });
     };
 

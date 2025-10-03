@@ -57,9 +57,8 @@ var Auth = (function() {
 
     Auth.prototype.login = function(email, password) {
         var self = this;
-        
-        return new Promise(function(resolve, reject) {
-            fetch(`${API_BASE_URL}/login`, {
+
+        return fetch(`${API_BASE_URL}/login`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -70,13 +69,10 @@ var Auth = (function() {
                     password: password
                 })
             })
-            .then(function(response) {
-                if (!response.ok) {
-                    throw new Error('Login failed');
-                }
-                return response.json();
+            .then(async function(response) {
+                return {ok: response.ok, data: await response.json()};
             })
-            .then(function(data) {
+            .then(function({ok, data}) {
                 if (data.authorization && data.authorization.token) {
                     self.token = data.authorization.token;
                     self.currentUser = data.user;
@@ -85,15 +81,41 @@ var Auth = (function() {
                     self.storage.set('authToken', self.token);
                     self.storage.setJSON('currentUser', self.currentUser);
                     self.setAuthHeader();
-                    
-                    resolve(data);
-                } else {
-                    reject(new Error('Invalid response from server'));
                 }
+                return {ok, data}
             })
-            .catch(function(error) {
-                reject(error);
+            .then(function(response) {
+                if (!response.ok) {
+                    throw response.data;
+                }
+                return response.data;
             });
+    };
+
+    // Add this method to your Auth model
+    Auth.prototype.register = function(username, email, password) {
+        var self = this;
+        
+        return fetch(`${API_BASE_URL}/register`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                username: username,
+                email: email,
+                password: password
+            })
+        })
+        .then(async function(response) {
+            return {ok: response.ok, data: await response.json()};
+        })
+        .then(function(response) {
+            if (!response.ok) {
+                throw response.data;
+            }
+            return response.data;
         });
     };
 
