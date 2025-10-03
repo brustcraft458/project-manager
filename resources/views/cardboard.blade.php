@@ -40,7 +40,10 @@
     </div>
 
     <!-- Scripts -->
-    <script> var API_BASE_URL = "{{url('/api')}}"; </script>
+    <script> 
+        const API_BASE_URL = "{{url('/api')}}";
+        const BOARD_ID = {{$board_id}};
+    </script>
     <script src="{{ url('js/utils/Storage.js') }}"></script>
     <script src="{{ url('js/models/Auth.js') }}"></script>
     <script src="{{ url('js/models/Board.js') }}"></script>

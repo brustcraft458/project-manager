@@ -105,7 +105,7 @@ class BoardController extends Controller
     public function storeData(Request $request, $boardId): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'data' => 'required|json',
+            'data' => 'required',
         ]);
 
         if ($validator->fails()) {
@@ -135,8 +135,7 @@ class BoardController extends Controller
         }
 
         // Sanitize JSON data
-        $rawData = json_decode($request->input('data'), true);
-        $sanitizedData = $this->sanitizeData($rawData);
+        $sanitizedData = $this->sanitizeData($request->input('data'));
 
         try {
             DB::beginTransaction();

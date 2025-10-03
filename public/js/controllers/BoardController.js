@@ -8,14 +8,62 @@ var BoardController = (function() {
         this.itemDragDrop = new ItemDragDrop();
         this.currentCard = null;
         this.editingItem = null;
+        this.syncInterval = null;
     }
 
     BoardController.prototype.init = function() {
+        // Store board_id in storage if available from global variable
+        if (typeof BOARD_ID !== 'undefined') {
+            this.model.storage.set('board_id', BOARD_ID);
+        }
+        
         this.model.loadFromStorage();
         this.renderBoard();
         this.setupEventListeners();
         this.dragDrop.init(this);
         this.itemDragDrop.init(this);
+        
+        // Start periodic sync
+        this.startPeriodicSync();
+    };
+
+    BoardController.prototype.startPeriodicSync = function() {
+        var self = this;
+        this.syncInterval = setInterval(function() {
+            self.syncBoardFromServer();
+        }, 5000); // Every 5 seconds
+    };
+
+    BoardController.prototype.stopPeriodicSync = function() {
+        if (this.syncInterval) {
+            clearInterval(this.syncInterval);
+            this.syncInterval = null;
+        }
+    };
+
+    BoardController.prototype.syncBoardToServer = function() {
+        var self = this;
+        this.model.syncToServer()
+            .catch(function(error) {
+                console.error('Failed to sync to server:', error);
+            });
+    };
+
+    BoardController.prototype.syncBoardFromServer = function() {
+        var self = this;
+        this.model.syncFromServer()
+            .then(function(serverData) {
+                if (serverData) {
+                    var dataChanged = self.model.updateFromServerData(serverData);
+                    if (dataChanged) {
+                        self.renderBoard();
+                        console.log('Board updated from server with new data');
+                    }
+                }
+            })
+            .catch(function(error) {
+                console.error('Failed to sync from server:', error);
+            });
     };
 
     BoardController.prototype.renderBoard = function() {
@@ -203,18 +251,21 @@ var BoardController = (function() {
 
         this.closeCardModal();
         this.renderBoard();
+        this.syncBoardToServer(); // Sync to server after change
     };
 
     BoardController.prototype.deleteCard = function(cardId, columnId) {
         if (confirm('Are you sure you want to delete this card?')) {
             this.model.deleteCard(columnId, cardId);
             this.renderBoard();
+            this.syncBoardToServer(); // Sync to server after change
         }
     };
 
     BoardController.prototype.moveCard = function(cardId, fromColumn, toColumn) {
         this.model.moveCard(cardId, fromColumn, toColumn);
         this.renderBoard();
+        this.syncBoardToServer(); // Sync to server after change
     };
 
     BoardController.prototype.updateItemFormFields = function(selectElement) {
@@ -332,6 +383,7 @@ var BoardController = (function() {
         card.addItem(newItem);
         this.model.saveToStorage();
         this.renderBoard();
+        this.syncBoardToServer(); // Sync to server after change
     };
 
     BoardController.prototype.openItemEditForm = function(itemElement) {
@@ -417,6 +469,7 @@ var BoardController = (function() {
     
         this.model.saveToStorage();
         this.renderBoard();
+        this.syncBoardToServer(); // Sync to server after change
     };
 
     BoardController.prototype.deleteItem = function(itemElement) {
@@ -431,6 +484,7 @@ var BoardController = (function() {
         card.deleteItem(itemId);
         this.model.saveToStorage();
         this.renderBoard();
+        this.syncBoardToServer(); // Sync to server after change
     };
 
     BoardController.prototype.toggleChecklistTask = function(checkbox) {
@@ -457,6 +511,7 @@ var BoardController = (function() {
             task.completed = checkbox.checked;
             this.model.saveToStorage();
             this.renderBoard();
+            this.syncBoardToServer(); // Sync to server after change
         }
     };
 
@@ -500,6 +555,7 @@ var BoardController = (function() {
 
         card.items = reorderedItems;
         this.model.saveToStorage();
+        this.syncBoardToServer(); // Sync to server after change
     };
 
     BoardController.prototype.moveItemToCard = function(itemId, sourceCardId, targetCardId) {
@@ -542,6 +598,12 @@ var BoardController = (function() {
         
         this.model.saveToStorage();
         this.renderBoard();
+        this.syncBoardToServer(); // Sync to server after change
+    };
+
+    // Add cleanup method
+    BoardController.prototype.destroy = function() {
+        this.stopPeriodicSync();
     };
 
     return BoardController;
