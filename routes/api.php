@@ -26,8 +26,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/board/{board_id}', [BoardController::class, 'destroy']);
     
     // Board data routes
-    Route::post('/board/{board_id}/data', [BoardController::class, 'storeData']);
-    Route::get('/board/{board_id}/data', [BoardController::class, 'getData']); // Added getData route
+    Route::get('/board/{board_id}/data', [BoardController::class, 'getBoardData']);
+    Route::post('/board/{board_id}/card', [BoardController::class, 'updateCard']); // Create
+    Route::put('/board/{board_id}/card/{card_id}', [BoardController::class, 'updateCard']); // Update
+    Route::delete('/board/{board_id}/card/{card_id}', [BoardController::class, 'deleteCard']);
+    Route::patch('/board/{board_id}/card/{card_id}/move', [BoardController::class, 'moveCard']);
     
     // Board access routes
     Route::get('/board/{board_id}/access', [BoardController::class, 'getAccess']);

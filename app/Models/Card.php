@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Card extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'board_id',
+        'title', 
+        'column_id',
+        'items',
+        'position'
+    ];
+
+    protected $casts = [
+        'items' => 'array'
+    ];
+
+    public function board()
+    {
+        return $this->belongsTo(Board::class);
+    }
+}

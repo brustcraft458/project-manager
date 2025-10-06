@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use App\Models\Board;
 use App\Models\BoardAccess;
 use App\Models\BoardData;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use App\Models\Card;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -587,4 +589,136 @@ class BoardController extends Controller
             return $data;
         }
     }
+
+    
+public function getBoardData($boardId)
+{
+    $board = Board::with('cards')->findOrFail($boardId);
+    
+    // Format data for frontend
+    $columns = [
+        'pending' => [],
+        'ongoing' => [],
+        'finished' => []
+    ];
+
+    foreach ($board->cards as $card) {
+        if (isset($columns[$card->column_id])) {
+            $columns[$card->column_id][] = [
+                'id' => $card->id,
+                'title' => $card->title,
+                'items' => $card->items ?? [], // Ensure items is always an array
+                'position' => $card->position
+            ];
+        }
+    }
+
+    \Log::info('Board data response:', $columns);
+
+    return response()->json($columns);
+}
+
+public function updateCard(Request $request, $boardId, $cardId = null)
+{
+    \Log::info('Update card request:', [
+        'boardId' => $boardId,
+        'cardId' => $cardId,
+        'request_data' => $request->all()
+    ]);
+
+    DB::transaction(function () use ($request, $boardId, $cardId) {
+        $board = Board::findOrFail($boardId);
+        
+        if ($cardId) {
+            // Update existing card
+            $card = Card::where('board_id', $boardId)
+                ->where('id', $cardId)
+                ->lockForUpdate()
+                ->firstOrFail();
+            
+            $updateData = [
+                'title' => $request->title,
+                'column_id' => $request->column_id,
+            ];
+            
+            // Always include items, default to empty array if not provided
+            $updateData['items'] = $request->has('items') ? $request->items : [];
+            
+            \Log::info('Updating card with data:', $updateData);
+            
+            $card->update($updateData);
+        } else {
+            // Create new card
+            $maxPosition = Card::where('board_id', $boardId)
+                ->where('column_id', $request->column_id)
+                ->max('position');
+                
+            $position = $maxPosition ? $maxPosition + 1 : 1;
+            
+            $cardData = [
+                'board_id' => $boardId,
+                'title' => $request->title,
+                'column_id' => $request->column_id,
+                'items' => $request->has('items') ? $request->items : [],
+                'position' => $position
+            ];
+            
+            \Log::info('Creating new card with data:', $cardData);
+            
+            Card::create($cardData);
+        }
+    });
+
+    return response()->json(['success' => true]);
+}
+
+    public function deleteCard($boardId, $cardId)
+    {
+        Card::where('board_id', $boardId)
+            ->where('id', $cardId)
+            ->delete();
+
+        return response()->json(['success' => true]);
+    }
+
+public function moveCard(Request $request, $boardId, $cardId)
+{
+    DB::transaction(function () use ($request, $boardId, $cardId) {
+        $card = Card::where('board_id', $boardId)
+            ->where('id', $cardId)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $oldColumn = $card->column_id;
+        $newColumn = $request->new_column;
+
+        // If moving to the same column, just update position if provided
+        if ($oldColumn === $newColumn) {
+            if ($request->has('position')) {
+                $card->update(['position' => $request->position]);
+            }
+            return;
+        }
+
+        // Update positions in source column (decrement positions of cards after the moved card)
+        Card::where('board_id', $boardId)
+            ->where('column_id', $oldColumn)
+            ->where('position', '>', $card->position)
+            ->decrement('position');
+
+        // Get new position in target column (append to the end)
+        $newPosition = Card::where('board_id', $boardId)
+            ->where('column_id', $newColumn)
+            ->max('position');
+
+        $newPosition = $newPosition ? $newPosition + 1 : 1;
+
+        $card->update([
+            'column_id' => $newColumn,
+            'position' => $newPosition
+        ]);
+    });
+
+    return response()->json(['success' => true]);
+}
 }

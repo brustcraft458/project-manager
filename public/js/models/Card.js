@@ -7,6 +7,7 @@ var Card = (function() {
         this.items = items || [];
     }
 
+    // Keep other methods but ensure they work with plain objects
     Card.prototype.addItem = function(item) {
         this.items.push(item);
         return this;
