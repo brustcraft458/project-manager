@@ -413,7 +413,7 @@ var BoardController = (function() {
 
     BoardController.prototype.toggleChecklistTask = function(checkbox) {
         console.log('Toggle checklist task called:', checkbox);
-        
+
         if (!checkbox) {
             console.error('Checkbox element is null');
             return;
@@ -440,90 +440,60 @@ var BoardController = (function() {
         }
 
         var cardId = cardElement.getAttribute('data-card-id');
-        var columnId = cardElement.closest('.column').getAttribute('data-column');
-
-        var card = this.findCard(cardId, columnId);
-        if (!card) {
-            console.error('Card not found:', cardId);
-            return;
-        }
-
-        var item = card.items.find(function(i) { return i.id === itemId; });
-        if (!item || item.type !== 'checklist') {
-            console.error('Checklist item not found or wrong type:', itemId);
-            return;
-        }
-
-        // Find the task in the checklist
-        var taskIndex = item.data.tasks.findIndex(function(task) {
-            return task.id == taskId; // Use == to handle string/number comparison
-        });
-
-        if (taskIndex === -1) {
-            console.error('Task not found in checklist:', taskId);
-            return;
-        }
-
-        // Toggle the task completion status
         var isCompleted = checkbox.checked;
-        item.data.tasks[taskIndex].completed = isCompleted;
 
-        // Update the task text style
-        var taskText = checklistItem.querySelector('.checklist-text');
-        if (taskText) {
-            if (isCompleted) {
-                taskText.classList.add('completed');
-            } else {
-                taskText.classList.remove('completed');
-            }
-        }
+        console.log('Toggling task:', {cardId, itemId, taskId, isCompleted});
 
-        // Update the progress display
-        this.updateChecklistProgress(itemElement, item);
-
-        // Save the changes to the API
-        this.saveCardToAPI({
-            id: cardId,
-            title: card.title,
-            column_id: columnId,
-            items: card.items
-        }, false).catch(error => {
-            console.error('Error saving checklist task toggle:', error);
-            // Revert the checkbox state on error
-            checkbox.checked = !isCompleted;
+        // Use individual checklist task API
+        this.updateChecklistTaskInAPI(cardId, itemId, taskId, isCompleted)
+        .then(() => {
+            // Update UI immediately for better UX
+            var taskText = checklistItem.querySelector('.checklist-text');
             if (taskText) {
                 if (isCompleted) {
-                    taskText.classList.remove('completed');
-                } else {
                     taskText.classList.add('completed');
+                } else {
+                    taskText.classList.remove('completed');
                 }
             }
-            this.updateChecklistProgress(itemElement, item);
+            // Progress will be updated when board reloads
+        })
+        .catch(error => {
+            console.error('Error toggling checklist task:', error);
+            // Revert checkbox on error
+            checkbox.checked = !isCompleted;
+            alert('Failed to update task: ' + error.message);
         });
     };
 
-    BoardController.prototype.updateChecklistProgress = function(itemElement, item) {
-        if (!itemElement || !item || item.type !== 'checklist') {
-            return;
-        }
+    BoardController.prototype.updateChecklistTaskInAPI = function(cardId, itemId, taskId, completed) {
+        var self = this;
 
-        var totalTasks = item.data.tasks.length;
-        var completedTasks = item.data.tasks.filter(function(task) {
-            return task.completed;
-        }).length;
+        var taskData = {
+            completed: completed
+        };
 
-        var percentage = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+        console.log('Updating checklist task via API:', {cardId, itemId, taskId, taskData});
 
-        var progressElement = itemElement.querySelector('.checklist-title');
-        if (progressElement) {
-            progressElement.textContent = 'Progress: ' + completedTasks + '/' + totalTasks + ' (' + percentage + '%)';
-        }
-
-        // Also update the card progress if needed
-        var cardElement = itemElement.closest('.card');
-        if (cardElement) {
-            this.updateCardProgress(cardElement);
-        }
+        return fetch(API_BASE_URL + '/board/' + this.boardId + '/card/' + cardId + '/item/' + itemId + '/task/' + taskId, {
+            method: 'PATCH',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + this.getAuthToken()
+            },
+            body: JSON.stringify(taskData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('Checklist task updated successfully via API');
+                // Reload board to get latest state and progress
+                self.loadBoardFromAPI();
+            } else {
+                throw new Error(data.message || 'Failed to update checklist task');
+            }
+            return data;
+        });
     };
 
     BoardController.prototype.updateCardProgress = function(cardElement) {
@@ -904,7 +874,7 @@ var BoardController = (function() {
             return;
         }
 
-        var editForm = itemElement.querySelector('.edit-item-form'); // CHANGED: was '.item-edit-form'
+        var editForm = itemElement.querySelector('.edit-item-form');
         if (!editForm) {
             console.error('Edit form not found in item element');
             return;
@@ -923,24 +893,72 @@ var BoardController = (function() {
                 var urlInput = editForm.querySelector('input[placeholder*="url" i], input:last-of-type');
                 if (nameInput) item.data.name = nameInput.value.trim();
                 if (urlInput) item.data.url = urlInput.value.trim();
+            } else if (item.type === 'checklist') {
+                var titleInput = editForm.querySelector('input[placeholder*="title" i], input:first-of-type');
+                if (titleInput) item.data.title = titleInput.value.trim();
+
+                // Update checklist tasks
+                var taskInputs = editForm.querySelectorAll('.checklist-item-input input');
+                var tasks = [];
+                taskInputs.forEach(function(input, index) {
+                    var text = input.value.trim();
+                    if (text) {
+                        // Preserve existing task ID if possible, otherwise create new one
+                        var existingTask = item.data.tasks && item.data.tasks[index];
+                        tasks.push({
+                            id: existingTask ? existingTask.id : Date.now() + index,
+                            text: text,
+                            completed: existingTask ? existingTask.completed : false
+                        });
+                    }
+                });
+                item.data.tasks = tasks;
             }
 
-            // Save to API
-            this.saveCardToAPI({
-                id: cardId,
-                title: card.title,
-                column_id: columnId,
-                items: card.items
-            }, false).then(() => {
+            // Use individual item API instead of updating entire card
+            this.updateItemInAPI(cardId, itemId, item.type, item.data)
+            .then(() => {
                 this.closeItemEditForm(itemElement);
-                // No need to call renderBoard() because saveCardToAPI already reloads the board
-            }).catch(error => {
+                // No need to call renderBoard() because updateItemInAPI reloads the board
+            })
+            .catch(error => {
                 console.error('Error saving item edit:', error);
                 alert('Failed to save item changes');
             });
         } else {
             alert('Please enter a value');
         }
+    };
+
+    BoardController.prototype.updateItemInAPI = function(cardId, itemId, type, data) {
+        var self = this;
+
+        var itemData = {
+            type: type,
+            data: data
+        };
+
+        console.log('Updating item via API:', {cardId, itemId, itemData});
+
+        return fetch(API_BASE_URL + '/board/' + this.boardId + '/card/' + cardId + '/item/' + itemId, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + this.getAuthToken()
+            },
+            body: JSON.stringify(itemData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('Item updated successfully via API');
+                // Reload board to get latest state
+                self.loadBoardFromAPI();
+            } else {
+                throw new Error(data.message || 'Failed to update item');
+            }
+            return data;
+        });
     };
 
     BoardController.prototype.closeItemEditForm = function(itemElement) {
@@ -967,148 +985,85 @@ var BoardController = (function() {
             console.error('Item element is null in deleteItem');
             return;
         }
-
+        
         if (!confirm('Are you sure you want to delete this item?')) return;
-
+        
         var itemId = itemElement.getAttribute('data-item-id');
         var cardElement = itemElement.closest('.card');
-
+        
         if (!cardElement) {
             console.error('Card element not found for item:', itemId);
             return;
         }
-
+        
         var cardId = cardElement.getAttribute('data-card-id');
-        var columnId = cardElement.closest('.column').getAttribute('data-column');
-
-        var card = this.findCard(cardId, columnId);
-        if (!card) {
-            console.error('Card not found:', cardId);
-            return;
-        }
-
-        // Remove item from card
-        card.items = card.items.filter(function(item) {
-            return item.id !== itemId;
-        });
-
-        // Save to API
-        this.saveCardToAPI({
-            id: cardId,
-            title: card.title,
-            column_id: columnId,
-            items: card.items
-        }, false).then(() => {
-            console.log('Item deleted successfully');
-            // The board will be reloaded from API in saveCardToAPI
-        }).catch(error => {
+        
+        // Use individual item API instead of updating entire card
+        this.deleteItemFromAPI(cardId, itemId)
+        .catch(error => {
             console.error('Error deleting item:', error);
             alert('Failed to delete item');
-            this.loadBoardFromAPI(); // Reload on error
         });
     };
-
-    BoardController.prototype.deleteItem = function(itemElement) {
-        if (!confirm('Are you sure you want to delete this item?')) return;
-
-        var itemId = itemElement.getAttribute('data-item-id');
-        var cardElement = itemElement.closest('.card');
-        var cardId = cardElement.getAttribute('data-card-id');
-        var columnId = cardElement.closest('.column').getAttribute('data-column');
-
-        var card = this.findCard(cardId, columnId);
-        card.deleteItem(itemId);
-
-        // Save to API
-        this.saveCardToAPI({
-            id: cardId,
-            title: card.title,
-            column_id: columnId,
-            items: card.items
-        }, false).catch(error => {
-            console.error('Error deleting item:', error);
-            alert('Failed to delete item');
-            this.loadBoardFromAPI(); // Reload on error
+    
+    BoardController.prototype.deleteItemFromAPI = function(cardId, itemId) {
+        var self = this;
+        
+        console.log('Deleting item via API:', {cardId, itemId});
+    
+        return fetch(API_BASE_URL + '/board/' + this.boardId + '/card/' + cardId + '/item/' + itemId, {
+            method: 'DELETE',
+            headers: {
+                'Authorization': 'Bearer ' + this.getAuthToken()
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('Item deleted successfully via API');
+                // Reload board to get latest state
+                self.loadBoardFromAPI();
+            } else {
+                throw new Error(data.message || 'Failed to delete item');
+            }
+            return data;
         });
     };
-
+    
     BoardController.prototype.addItemToCard = function(cardId, columnId, type, data) {
         console.log('addItemToCard called:', {cardId, columnId, type, data});
-
+        
         var self = this;
-
-        // Find the card using the findCard method
-        var card = this.findCard(cardId, columnId);
-
-        if (!card) {
-            console.error('Card not found. Available columns:', Object.keys(this.model.columns));
-            // Try to find the card in any column as a fallback
-            var foundInAnyColumn = this.findCardInAnyColumn(cardId);
-            if (foundInAnyColumn) {
-                card = foundInAnyColumn.card;
-                columnId = foundInAnyColumn.columnId;
-                console.log('Found card in different column:', columnId);
-            } else {
-                console.error('Card not found in any column. Card ID:', cardId);
-                alert('Error: Card not found. Please refresh the page and try again.');
-                return;
-            }
-        }
-
-        console.log('Found card:', card);
-
-        var newItem;
-        switch (type) {
-            case 'text':
-                newItem = Item.createText(data.text);
-                break;
-            case 'description':
-                newItem = Item.createDescription(data.description);
-                break;
-            case 'attachment':
-                newItem = Item.createAttachment(data.name, data.url);
-                break;
-            case 'checklist':
-                newItem = Item.createChecklist(data.title, data.tasks);
-                break;
-        }
-
-        console.log('Created new item:', newItem);
-
-        // Ensure card has items array (initialize if it doesn't exist)
-        if (!card.items) {
-            card.items = [];
-        }
-
-        // Make sure items is an array (not null or undefined)
-        if (!Array.isArray(card.items)) {
-            console.warn('Card items is not an array, converting:', card.items);
-            card.items = [];
-        }
-
-        // Add item to card's items array
-        card.items.push(newItem);
-        console.log('Card items after adding:', card.items);
-
-        // Prepare the card data for API
-        var cardData = {
-            id: card.id,
-            title: card.title,
-            column_id: columnId,
-            items: card.items // Always include items
+        
+        var itemData = {
+            type: type,
+            data: data
         };
-
-        console.log('Saving card data to API:', cardData);
-
-        // Save the updated card to API
-        this.saveCardToAPI(cardData, false)
-        .then((result) => {
-            console.log('Item added successfully, API response:', result);
+    
+        console.log('Sending item data to API:', itemData, self.boardId);
+    
+        // Use individual item API instead of updating entire card
+        fetch(API_BASE_URL + '/board/' + self.boardId + '/card/' + cardId + '/item', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + this.getAuthToken()
+            },
+            body: JSON.stringify(itemData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                console.log('Item added successfully via API');
+                // Reload board to get latest state
+                self.loadBoardFromAPI();
+            } else {
+                throw new Error(data.message || 'Failed to add item');
+            }
         })
         .catch(error => {
-            console.error('Error saving item:', error);
-            alert('Failed to save item: ' + error.message);
-            this.loadBoardFromAPI();
+            console.error('Error adding item:', error);
+            alert('Failed to add item: ' + error.message);
         });
     };
 

@@ -31,6 +31,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/board/{board_id}/card/{card_id}', [BoardController::class, 'updateCard']); // Update
     Route::delete('/board/{board_id}/card/{card_id}', [BoardController::class, 'deleteCard']);
     Route::patch('/board/{board_id}/card/{card_id}/move', [BoardController::class, 'moveCard']);
+
+    // Individual item operations
+    Route::post('/board/{boardId}/card/{cardId}/item', [BoardController::class, 'storeItem']);
+    Route::put('/board/{boardId}/card/{cardId}/item/{itemId}', [BoardController::class, 'updateItem']);
+    Route::delete('/board/{boardId}/card/{cardId}/item/{itemId}', [BoardController::class, 'deleteItem']);
+    Route::patch('/board/{boardId}/card/{cardId}/item/{itemId}/task/{taskId}', [BoardController::class, 'updateChecklistTask']);
     
     // Board access routes
     Route::get('/board/{board_id}/access', [BoardController::class, 'getAccess']);
