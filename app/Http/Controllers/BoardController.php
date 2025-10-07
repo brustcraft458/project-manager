@@ -728,58 +728,61 @@ class BoardController extends Controller
             'type' => 'required|string|in:text,description,attachment,checklist',
             'data' => 'required|array'
         ]);
-
+    
         if ($validator->fails()) {
             return response()->json([
                 'message' => 'Validation failed',
                 'errors' => $validator->errors()
             ], 422);
         }
-
+    
         // Check board and card exist and user has access
         $card = Card::where('board_id', $boardId)
             ->where('id', $cardId)
             ->first();
-
+    
         if (!$card) {
             return response()->json([
                 'message' => 'Card not found'
             ], 404);
         }
-
+    
         $userAccess = BoardAccess::where('board_id', $boardId)
             ->where('user_id', Auth::id())
             ->whereIn('permission', ['edit', 'admin'])
             ->first();
-
+    
         if (!$userAccess) {
             return response()->json([
                 'message' => 'Unauthorized to add items to this card'
             ], 403);
         }
-
+    
         try {
             DB::transaction(function () use ($request, $card) {
                 $items = $card->items ?? [];
-
+            
+                // Process the data based on type to ensure proper structure
+                $processedData = $this->processItemData($request->type, $request->data);
+            
                 $newItem = [
                     'id' => (string) \Illuminate\Support\Str::uuid(),
                     'type' => $request->type,
-                    'data' => $request->data,
+                    'data' => $processedData,
                     'created_at' => now()->toISOString(),
                     'updated_at' => now()->toISOString()
                 ];
-
+            
                 $items[] = $newItem;
                 $card->items = $items;
                 $card->save();
             });
-
+        
             return response()->json([
                 'success' => true,
                 'message' => 'Item added successfully'
             ]);
-
+        
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Failed to add item',
@@ -787,71 +790,124 @@ class BoardController extends Controller
             ], 500);
         }
     }
-
+    
+    // Add this new method to process item data
+    private function processItemData($type, $data)
+    {
+        switch ($type) {
+            case 'text':
+                return ['text' => $data['text'] ?? ''];
+            
+            case 'description':
+                return ['description' => $data['description'] ?? ''];
+            
+            case 'attachment':
+                return [
+                    'name' => $data['name'] ?? '',
+                    'url' => $data['url'] ?? ''
+                ];
+            
+            case 'checklist':
+                $tasks = [];
+                
+                // Preserve task IDs if they exist, otherwise generate new ones
+                if (isset($data['tasks']) && is_array($data['tasks'])) {
+                    foreach ($data['tasks'] as $task) {
+                        if (is_string($task)) {
+                            // If task is just a string (from frontend form)
+                            $tasks[] = [
+                                'id' => (string) \Illuminate\Support\Str::uuid(),
+                                'text' => $task,
+                                'completed' => false
+                            ];
+                        } else if (is_array($task)) {
+                            // If task is an array with proper structure
+                            $tasks[] = [
+                                'id' => $task['id'] ?? (string) \Illuminate\Support\Str::uuid(),
+                                'text' => $task['text'] ?? '',
+                                'completed' => $task['completed'] ?? false
+                            ];
+                        }
+                    }
+                }
+                
+                return [
+                    'title' => $data['title'] ?? 'Checklist',
+                    'tasks' => $tasks
+                ];
+            
+            default:
+                return $data;
+        }
+    }
+    
     public function updateItem(Request $request, $boardId, $cardId, $itemId)
     {
         $validator = Validator::make($request->all(), [
             'type' => 'required|string|in:text,description,attachment,checklist',
             'data' => 'required|array'
         ]);
-
+    
         if ($validator->fails()) {
             return response()->json([
                 'message' => 'Validation failed',
                 'errors' => $validator->errors()
             ], 422);
         }
-
+    
         $card = Card::where('board_id', $boardId)
             ->where('id', $cardId)
             ->first();
-
+    
         if (!$card) {
             return response()->json([
                 'message' => 'Card not found'
             ], 404);
         }
-
+    
         $userAccess = BoardAccess::where('board_id', $boardId)
             ->where('user_id', Auth::id())
             ->whereIn('permission', ['edit', 'admin'])
             ->first();
-
+    
         if (!$userAccess) {
             return response()->json([
                 'message' => 'Unauthorized to update items in this card'
             ], 403);
         }
-
+    
         try {
             DB::transaction(function () use ($request, $card, $itemId) {
                 $items = $card->items ?? [];
-
+            
                 $itemIndex = collect($items)->search(function ($item) use ($itemId) {
                     return ($item['id'] ?? '') === $itemId;
                 });
-
+            
                 if ($itemIndex === false) {
                     throw new \Exception('Item not found');
                 }
-
+            
+                // Process the data based on type to ensure proper structure
+                $processedData = $this->processItemData($request->type, $request->data);
+            
                 $items[$itemIndex] = [
                     'id' => $itemId,
                     'type' => $request->type,
-                    'data' => $request->data,
+                    'data' => $processedData,
                     'created_at' => $items[$itemIndex]['created_at'] ?? now()->toISOString(),
                     'updated_at' => now()->toISOString()
                 ];
-
+            
                 $card->items = $items;
                 $card->save();
             });
-
+        
             return response()->json([
                 'success' => true,
                 'message' => 'Item updated successfully'
             ]);
-
+        
         } catch (\Exception $e) {
             return response()->json([
                 'message' => 'Failed to update item',
