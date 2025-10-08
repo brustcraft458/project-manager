@@ -15,16 +15,31 @@ var BoardController = (function() {
         this.boardId = boardId;
         this.loadBoardFromAPI();
         this.setupEventListeners();
+        this.setupAutoSync();
         this.dragDrop.init(this);
         this.itemDragDrop.init(this);
     };
 
-    BoardController.prototype.loadBoardFromAPI = function() {
+    BoardController.prototype.setupAutoSync = function() {
         var self = this;
+        setInterval(() => {
+          self.loadBoardFromAPI('sync')
+        }, 500)
+    }
 
-        console.log('Loading board from API:', API_BASE_URL + '/board/' + this.boardId + '/data');
+    BoardController.prototype.loadBoardFromAPI = function(mode = '') {
+        var self = this;
+        const params = new URLSearchParams();
+        if (mode === 'sync') {
+          params.append('last', '1');
+        }
 
-        fetch(API_BASE_URL + '/board/' + this.boardId + '/data', {
+        // Init
+        const urlQuery = (params.toString() && `?${params}`);
+        const url = API_BASE_URL + '/board/' + this.boardId + '/data' + urlQuery;
+
+        // Call Api
+        fetch(url, {
             method: 'GET',
             headers: {
                 'Content-Type': 'application/json',
@@ -44,8 +59,10 @@ var BoardController = (function() {
             self.renderBoard();
         })
         .catch(error => {
-            console.error('Error loading board:', error);
-            alert('Failed to load board data: ' + error.message);
+            if (mode != 'sync') {
+                console.error('Error loading board:', error);
+                alert('Failed to load board data: ' + error.message);
+            }
         });
     };
 
@@ -121,7 +138,7 @@ var BoardController = (function() {
             if (data.success) {
                 console.log('Card saved successfully, reloading board...');
                 // Reload board to get latest state from server
-                self.loadBoardFromAPI();
+                //self.loadBoardFromAPI();
             } else {
                 console.error('API returned error:', data);
                 throw new Error(data.message || 'Failed to save card');
@@ -146,7 +163,7 @@ var BoardController = (function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                self.loadBoardFromAPI();
+                //self.loadBoardFromAPI();
             }
             return data;
         });
@@ -168,7 +185,7 @@ var BoardController = (function() {
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                self.loadBoardFromAPI();
+                //self.loadBoardFromAPI();
             }
             return data;
         });
@@ -217,7 +234,7 @@ var BoardController = (function() {
                 console.error('Error moving card:', error);
                 alert('Failed to move card. Please try again.');
                 // Reload to sync with server state
-                this.loadBoardFromAPI();
+                //this.loadBoardFromAPI();
             });
     };
 
@@ -488,7 +505,7 @@ var BoardController = (function() {
             if (data.success) {
                 console.log('Checklist task updated successfully via API');
                 // Reload board to get latest state and progress
-                self.loadBoardFromAPI();
+                //self.loadBoardFromAPI();
             } else {
                 throw new Error(data.message || 'Failed to update checklist task');
             }
@@ -709,7 +726,7 @@ var BoardController = (function() {
         ]).catch(error => {
             console.error('Error moving item:', error);
             // Reload to sync with server state
-            this.loadBoardFromAPI();
+            //this.loadBoardFromAPI();
         });
     };
 
@@ -752,7 +769,7 @@ var BoardController = (function() {
             items: card.items
         }, false).catch(error => {
             console.error('Error reordering items:', error);
-            this.loadBoardFromAPI();
+            //this.loadBoardFromAPI();
         });
     };
 
@@ -953,7 +970,7 @@ var BoardController = (function() {
             if (data.success) {
                 console.log('Item updated successfully via API');
                 // Reload board to get latest state
-                self.loadBoardFromAPI();
+                //self.loadBoardFromAPI();
             } else {
                 throw new Error(data.message || 'Failed to update item');
             }
@@ -1022,7 +1039,7 @@ var BoardController = (function() {
             if (data.success) {
                 console.log('Item deleted successfully via API');
                 // Reload board to get latest state
-                self.loadBoardFromAPI();
+                //self.loadBoardFromAPI();
             } else {
                 throw new Error(data.message || 'Failed to delete item');
             }
@@ -1056,7 +1073,7 @@ var BoardController = (function() {
             if (data.success) {
                 console.log('Item added successfully via API');
                 // Reload board to get latest state
-                self.loadBoardFromAPI();
+                //self.loadBoardFromAPI();
             } else {
                 throw new Error(data.message || 'Failed to add item');
             }

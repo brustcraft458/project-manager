@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class BoardController extends Controller
 {
@@ -55,6 +56,12 @@ class BoardController extends Controller
                 'user_id' => Auth::id(),
                 'permission' => 'admin'
             ]);
+
+            // Create initial board data with status timestamp
+            /*BoardData::create([
+                'board_id' => $board->id,
+                'status_timestamp' => now()
+            ]);*/
 
             DB::commit();
 
@@ -456,42 +463,70 @@ class BoardController extends Controller
             ], 500);
         }
     }
-    
-    public function getBoardData($boardId)
+
+    private function updateBoardStatusTimestamp($boardId)
     {
+        Cache::put("board_{$boardId}_update_timestamp", now(), now()->addHours(24));
+    }
+
+    private function getBoardStatusUpdated($boardId, $userId) {
+        $currentTimestamp = Cache::get("board_{$boardId}_update_timestamp");
+        $lastUpdate = Cache::get("board_last_updated_{$boardId}_user_{$userId}");
+
+        if (strcasecmp($currentTimestamp, $lastUpdate) === 0) {
+            return false;
+        } else {
+            Cache::put("board_last_updated_{$boardId}_user_{$userId}", $currentTimestamp, now()->addHours(24));
+            return true;
+        }   
+    }
+    
+    public function getBoardData(Request $request, $boardId)
+    {
+        $isLastMode = $request->query('last');
+
+        // Last mode: Check if anything changed using the status timestamp
+        if ($isLastMode) {
+            if (!$this->getBoardStatusUpdated($boardId, $request->user()->id)) {
+                return response()->json(['updated' => false], 204);
+            }
+        }
+
         $board = Board::with('cards')->findOrFail($boardId);
-        
-        // Format data for frontend
+
+        // Build columns
         $columns = [
             'pending' => [],
             'ongoing' => [],
             'finished' => []
         ];
-    
+
         foreach ($board->cards as $card) {
             if (isset($columns[$card->column_id])) {
                 $columns[$card->column_id][] = [
                     'id' => $card->id,
                     'title' => $card->title,
-                    'items' => $card->items ?? [], // Ensure items is always an array
+                    'items' => $card->items ?? [],
                     'position' => $card->position
                 ];
             }
         }
-    
-        \Log::info('Board data response:', $columns);
-    
+
+        // Log and return response
+        $logData = [
+            'mode' => $isLastMode ? 'last' : 'full',
+            'columns_count' => [
+                'pending' => count($columns['pending']),
+                'ongoing' => count($columns['ongoing']),
+                'finished' => count($columns['finished'])
+            ]
+        ];
+
         return response()->json($columns);
     }
     
     public function updateCard(Request $request, $boardId, $cardId = null)
-    {
-        \Log::info('Update card request:', [
-            'boardId' => $boardId,
-            'cardId' => $cardId,
-            'request_data' => $request->all()
-        ]);
-    
+    {    
         DB::transaction(function () use ($request, $boardId, $cardId) {
             $board = Board::findOrFail($boardId);
             
@@ -510,8 +545,6 @@ class BoardController extends Controller
                 // Always include items, default to empty array if not provided
                 $updateData['items'] = $request->has('items') ? $request->items : [];
                 
-                \Log::info('Updating card with data:', $updateData);
-                
                 $card->update($updateData);
             } else {
                 // Create new card
@@ -529,23 +562,29 @@ class BoardController extends Controller
                     'position' => $position
                 ];
                 
-                \Log::info('Creating new card with data:', $cardData);
-                
                 Card::create($cardData);
             }
+
+            // Update board status timestamp
+            $this->updateBoardStatusTimestamp($boardId);
         });
     
         return response()->json(['success' => true]);
     }
     
-        public function deleteCard($boardId, $cardId)
-        {
+    public function deleteCard($boardId, $cardId)
+    {
+        DB::transaction(function () use ($boardId, $cardId) {
             Card::where('board_id', $boardId)
                 ->where('id', $cardId)
                 ->delete();
-        
-            return response()->json(['success' => true]);
-        }
+
+            // Update board status timestamp
+            $this->updateBoardStatusTimestamp($boardId);
+        });
+    
+        return response()->json(['success' => true]);
+    }
     
     public function moveCard(Request $request, $boardId, $cardId)
     {
@@ -563,26 +602,28 @@ class BoardController extends Controller
                 if ($request->has('position')) {
                     $card->update(['position' => $request->position]);
                 }
-                return;
+            } else {
+                // Update positions in source column (decrement positions of cards after the moved card)
+                Card::where('board_id', $boardId)
+                    ->where('column_id', $oldColumn)
+                    ->where('position', '>', $card->position)
+                    ->decrement('position');
+            
+                // Get new position in target column (append to the end)
+                $newPosition = Card::where('board_id', $boardId)
+                    ->where('column_id', $newColumn)
+                    ->max('position');
+            
+                $newPosition = $newPosition ? $newPosition + 1 : 1;
+            
+                $card->update([
+                    'column_id' => $newColumn,
+                    'position' => $newPosition
+                ]);
             }
-        
-            // Update positions in source column (decrement positions of cards after the moved card)
-            Card::where('board_id', $boardId)
-                ->where('column_id', $oldColumn)
-                ->where('position', '>', $card->position)
-                ->decrement('position');
-        
-            // Get new position in target column (append to the end)
-            $newPosition = Card::where('board_id', $boardId)
-                ->where('column_id', $newColumn)
-                ->max('position');
-        
-            $newPosition = $newPosition ? $newPosition + 1 : 1;
-        
-            $card->update([
-                'column_id' => $newColumn,
-                'position' => $newPosition
-            ]);
+
+            // Update board status timestamp
+            $this->updateBoardStatusTimestamp($boardId);
         });
     
         return response()->json(['success' => true]);
@@ -625,7 +666,7 @@ class BoardController extends Controller
         }
     
         try {
-            DB::transaction(function () use ($request, $card) {
+            DB::transaction(function () use ($request, $card, $boardId) {
                 $items = $card->items ?? [];
             
                 // Process the data based on type to ensure proper structure
@@ -642,6 +683,9 @@ class BoardController extends Controller
                 $items[] = $newItem;
                 $card->items = $items;
                 $card->save();
+
+                // Update board status timestamp
+                $this->updateBoardStatusTimestamp($boardId);
             });
         
             return response()->json([
@@ -743,7 +787,7 @@ class BoardController extends Controller
         }
     
         try {
-            DB::transaction(function () use ($request, $card, $itemId) {
+            DB::transaction(function () use ($request, $card, $itemId, $boardId) {
                 $items = $card->items ?? [];
             
                 $itemIndex = collect($items)->search(function ($item) use ($itemId) {
@@ -767,6 +811,9 @@ class BoardController extends Controller
             
                 $card->items = $items;
                 $card->save();
+
+                // Update board status timestamp
+                $this->updateBoardStatusTimestamp($boardId);
             });
         
             return response()->json([
@@ -806,7 +853,7 @@ class BoardController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($card, $itemId) {
+            DB::transaction(function () use ($card, $itemId, $boardId) {
                 $items = $card->items ?? [];
 
                 $updatedItems = array_filter($items, function ($item) use ($itemId) {
@@ -815,6 +862,9 @@ class BoardController extends Controller
 
                 $card->items = array_values($updatedItems);
                 $card->save();
+
+                // Update board status timestamp
+                $this->updateBoardStatusTimestamp($boardId);
             });
 
             return response()->json([
@@ -865,7 +915,7 @@ class BoardController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($request, $card, $itemId, $taskId) {
+            DB::transaction(function () use ($request, $card, $itemId, $taskId, $boardId) {
                 $items = $card->items ?? [];
 
                 $itemIndex = collect($items)->search(function ($item) use ($itemId) {
@@ -889,6 +939,9 @@ class BoardController extends Controller
 
                     $card->items = $items;
                     $card->save();
+
+                    // Update board status timestamp
+                    $this->updateBoardStatusTimestamp($boardId);
                 }
             });
 
