@@ -26,8 +26,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/board/{board_id}', [BoardController::class, 'destroy']);
     
     // Board data routes
-    Route::post('/board/{board_id}/data', [BoardController::class, 'storeData']);
-    Route::get('/board/{board_id}/data', [BoardController::class, 'getData']); // Added getData route
+    Route::get('/board/{board_id}/data', [BoardController::class, 'getBoardData']);
+    Route::post('/board/{board_id}/card', [BoardController::class, 'updateCard']); // Create
+    Route::put('/board/{board_id}/card/{card_id}', [BoardController::class, 'updateCard']); // Update
+    Route::delete('/board/{board_id}/card/{card_id}', [BoardController::class, 'deleteCard']);
+    Route::patch('/board/{board_id}/card/{card_id}/move', [BoardController::class, 'moveCard']);
+
+    // Individual item operations
+    Route::post('/board/{boardId}/card/{cardId}/item', [BoardController::class, 'storeItem']);
+    Route::put('/board/{boardId}/card/{cardId}/item/{itemId}', [BoardController::class, 'updateItem']);
+    Route::delete('/board/{boardId}/card/{cardId}/item/{itemId}', [BoardController::class, 'deleteItem']);
+    Route::patch('/board/{boardId}/card/{cardId}/item/{itemId}/task/{taskId}', [BoardController::class, 'updateChecklistTask']);
     
     // Board access routes
     Route::get('/board/{board_id}/access', [BoardController::class, 'getAccess']);

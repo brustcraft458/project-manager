@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use App\Models\Board;
 use App\Models\BoardAccess;
 use App\Models\BoardData;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use App\Models\Card;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 class BoardController extends Controller
 {
@@ -53,6 +56,12 @@ class BoardController extends Controller
                 'user_id' => Auth::id(),
                 'permission' => 'admin'
             ]);
+
+            // Create initial board data with status timestamp
+            /*BoardData::create([
+                'board_id' => $board->id,
+                'status_timestamp' => now()
+            ]);*/
 
             DB::commit();
 
@@ -99,127 +108,6 @@ class BoardController extends Controller
 
         return response()->json([
             'message' => 'Board deleted successfully'
-        ]);
-    }
-
-    public function storeData(Request $request, $boardId): JsonResponse
-    {
-        $validator = Validator::make($request->all(), [
-            'data' => 'required|json',
-        ]);
-
-        if ($validator->fails()) {
-            return response()->json([
-                'message' => 'Validation failed',
-                'errors' => $validator->errors()
-            ], 422);
-        }
-
-        // Check board exists and user has access
-        $board = Board::find($boardId);
-        if (!$board) {
-            return response()->json([
-                'message' => 'Board not found'
-            ], 404);
-        }
-
-        $userAccess = BoardAccess::where('board_id', $boardId)
-            ->where('user_id', Auth::id())
-            ->whereIn('permission', ['edit', 'admin'])
-            ->first();
-
-        if (!$userAccess) {
-            return response()->json([
-                'message' => 'Unauthorized to add data to this board'
-            ], 403);
-        }
-
-        // Sanitize JSON data
-        $rawData = json_decode($request->input('data'), true);
-        $sanitizedData = $this->sanitizeData($rawData);
-
-        try {
-            DB::beginTransaction();
-
-            // Store new data
-            $boardData = BoardData::create([
-                'board_id' => $boardId,
-                'user_id' => Auth::id(),
-                'data' => $sanitizedData,
-                'created_at' => now()
-            ]);
-
-            // Keep only last 10 records
-            $dataCount = BoardData::where('board_id', $boardId)->count();
-            if ($dataCount > 10) {
-                $oldestRecords = BoardData::where('board_id', $boardId)
-                    ->orderBy('created_at', 'asc')
-                    ->limit($dataCount - 10)
-                    ->pluck('id');
-                
-                BoardData::whereIn('id', $oldestRecords)->delete();
-            }
-
-            DB::commit();
-
-            return response()->json([
-                'message' => 'Board data stored successfully',
-                'id' => $boardData->id
-            ], 201);
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return response()->json([
-                'message' => 'Failed to store board data',
-                'error' => $e->getMessage()
-            ], 500);
-        }
-    }
-
-    public function getData(Request $request, $boardId): JsonResponse
-    {
-        $board = Board::find($boardId);
-        if (!$board) {
-            return response()->json([
-                'message' => 'Board not found'
-            ], 404);
-        }
-
-        // Check if user has access to view board data
-        $userAccess = BoardAccess::where('board_id', $boardId)
-            ->where('user_id', Auth::id())
-            ->first();
-
-        if (!$userAccess) {
-            return response()->json([
-                'message' => 'Unauthorized to view board data'
-            ], 403);
-        }
-
-        $query = BoardData::where('board_id', $boardId);
-
-        // Get the latest data
-        $boardData = $query->orderBy('created_at', 'desc')->first();
-
-        if (!$boardData) {
-            return response()->json([
-                'message' => 'No board data found'
-            ], 404);
-        }
-
-        if ($request->has('current_id') && $request->current_id == $boardData->id) {
-            return response()->json([
-                'message' => 'No board update'
-            ], 304);
-        }
-
-        return response()->json([
-            'message' => 'Board data retrieved successfully',
-            'id' => $boardData->id,
-            'board_id' => $boardData->board_id,
-            'user_id' => $boardData->user_id,
-            'data' => $boardData->data,
-            'created_at' => $boardData->created_at
         ]);
     }
 
@@ -576,15 +464,512 @@ class BoardController extends Controller
         }
     }
 
-    private function sanitizeData($data)
+    private function updateBoardStatusTimestamp($boardId)
     {
-        if (is_array($data)) {
-            return array_map([$this, 'sanitizeData'], $data);
-        } elseif (is_string($data)) {
-            // Allow only A-Z, 0-9, and ://
-            return preg_replace('/[^A-Z0-9:\/\/]/i', '', $data);
+        Cache::put("board_{$boardId}_update_timestamp", now(), now()->addHours(24));
+    }
+
+    private function getBoardStatusUpdated($boardId, $userId) {
+        $currentTimestamp = Cache::get("board_{$boardId}_update_timestamp");
+        $lastUpdate = Cache::get("board_last_updated_{$boardId}_user_{$userId}");
+
+        if (strcasecmp($currentTimestamp, $lastUpdate) === 0) {
+            return false;
         } else {
-            return $data;
+            Cache::put("board_last_updated_{$boardId}_user_{$userId}", $currentTimestamp, now()->addHours(24));
+            return true;
+        }   
+    }
+    
+    public function getBoardData(Request $request, $boardId)
+    {
+        $isLastMode = $request->query('last');
+
+        // Last mode: Check if anything changed using the status timestamp
+        if ($isLastMode) {
+            if (!$this->getBoardStatusUpdated($boardId, $request->user()->id)) {
+                return response()->json(['updated' => false], 204);
+            }
+        }
+
+        $board = Board::with('cards')->findOrFail($boardId);
+
+        // Build columns
+        $columns = [
+            'pending' => [],
+            'ongoing' => [],
+            'finished' => []
+        ];
+
+        foreach ($board->cards as $card) {
+            if (isset($columns[$card->column_id])) {
+                $columns[$card->column_id][] = [
+                    'id' => $card->id,
+                    'title' => $card->title,
+                    'items' => $card->items ?? [],
+                    'position' => $card->position
+                ];
+            }
+        }
+
+        // Log and return response
+        $logData = [
+            'mode' => $isLastMode ? 'last' : 'full',
+            'columns_count' => [
+                'pending' => count($columns['pending']),
+                'ongoing' => count($columns['ongoing']),
+                'finished' => count($columns['finished'])
+            ]
+        ];
+
+        return response()->json($columns);
+    }
+    
+    public function updateCard(Request $request, $boardId, $cardId = null)
+    {    
+        DB::transaction(function () use ($request, $boardId, $cardId) {
+            $board = Board::findOrFail($boardId);
+            
+            if ($cardId) {
+                // Update existing card
+                $card = Card::where('board_id', $boardId)
+                    ->where('id', $cardId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                
+                $updateData = [
+                    'title' => $request->title,
+                    'column_id' => $request->column_id,
+                ];
+                
+                // Always include items, default to empty array if not provided
+                $updateData['items'] = $request->has('items') ? $request->items : [];
+                
+                $card->update($updateData);
+            } else {
+                // Create new card
+                $maxPosition = Card::where('board_id', $boardId)
+                    ->where('column_id', $request->column_id)
+                    ->max('position');
+                    
+                $position = $maxPosition ? $maxPosition + 1 : 1;
+                
+                $cardData = [
+                    'board_id' => $boardId,
+                    'title' => $request->title,
+                    'column_id' => $request->column_id,
+                    'items' => $request->has('items') ? $request->items : [],
+                    'position' => $position
+                ];
+                
+                Card::create($cardData);
+            }
+
+            // Update board status timestamp
+            $this->updateBoardStatusTimestamp($boardId);
+        });
+    
+        return response()->json(['success' => true]);
+    }
+    
+    public function deleteCard($boardId, $cardId)
+    {
+        DB::transaction(function () use ($boardId, $cardId) {
+            Card::where('board_id', $boardId)
+                ->where('id', $cardId)
+                ->delete();
+
+            // Update board status timestamp
+            $this->updateBoardStatusTimestamp($boardId);
+        });
+    
+        return response()->json(['success' => true]);
+    }
+    
+    public function moveCard(Request $request, $boardId, $cardId)
+    {
+        DB::transaction(function () use ($request, $boardId, $cardId) {
+            $card = Card::where('board_id', $boardId)
+                ->where('id', $cardId)
+                ->lockForUpdate()
+                ->firstOrFail();
+        
+            $oldColumn = $card->column_id;
+            $newColumn = $request->new_column;
+        
+            // If moving to the same column, just update position if provided
+            if ($oldColumn === $newColumn) {
+                if ($request->has('position')) {
+                    $card->update(['position' => $request->position]);
+                }
+            } else {
+                // Update positions in source column (decrement positions of cards after the moved card)
+                Card::where('board_id', $boardId)
+                    ->where('column_id', $oldColumn)
+                    ->where('position', '>', $card->position)
+                    ->decrement('position');
+            
+                // Get new position in target column (append to the end)
+                $newPosition = Card::where('board_id', $boardId)
+                    ->where('column_id', $newColumn)
+                    ->max('position');
+            
+                $newPosition = $newPosition ? $newPosition + 1 : 1;
+            
+                $card->update([
+                    'column_id' => $newColumn,
+                    'position' => $newPosition
+                ]);
+            }
+
+            // Update board status timestamp
+            $this->updateBoardStatusTimestamp($boardId);
+        });
+    
+        return response()->json(['success' => true]);
+    }
+
+    public function storeItem(Request $request, $boardId, $cardId)
+    {
+        $validator = Validator::make($request->all(), [
+            'type' => 'required|string|in:text,description,attachment,checklist',
+            'data' => 'required|array'
+        ]);
+    
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+    
+        // Check board and card exist and user has access
+        $card = Card::where('board_id', $boardId)
+            ->where('id', $cardId)
+            ->first();
+    
+        if (!$card) {
+            return response()->json([
+                'message' => 'Card not found'
+            ], 404);
+        }
+    
+        $userAccess = BoardAccess::where('board_id', $boardId)
+            ->where('user_id', Auth::id())
+            ->whereIn('permission', ['edit', 'admin'])
+            ->first();
+    
+        if (!$userAccess) {
+            return response()->json([
+                'message' => 'Unauthorized to add items to this card'
+            ], 403);
+        }
+    
+        try {
+            DB::transaction(function () use ($request, $card, $boardId) {
+                $items = $card->items ?? [];
+            
+                // Process the data based on type to ensure proper structure
+                $processedData = $this->processItemData($request->type, $request->data);
+            
+                $newItem = [
+                    'id' => (string) \Illuminate\Support\Str::uuid(),
+                    'type' => $request->type,
+                    'data' => $processedData,
+                    'created_at' => now()->toISOString(),
+                    'updated_at' => now()->toISOString()
+                ];
+            
+                $items[] = $newItem;
+                $card->items = $items;
+                $card->save();
+
+                // Update board status timestamp
+                $this->updateBoardStatusTimestamp($boardId);
+            });
+        
+            return response()->json([
+                'success' => true,
+                'message' => 'Item added successfully'
+            ]);
+        
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Failed to add item',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+    
+    // Add this new method to process item data
+    private function processItemData($type, $data)
+    {
+        switch ($type) {
+            case 'text':
+                return ['text' => $data['text'] ?? ''];
+            
+            case 'description':
+                return ['description' => $data['description'] ?? ''];
+            
+            case 'attachment':
+                $urls = [];
+
+                // Handle multiple URLs
+                if (isset($data['urls']) && is_array($data['urls'])) {
+                    // If urls is an array of strings (from frontend form)
+                    foreach ($data['urls'] as $url) {
+                        if (is_string($url)) {
+                            $urls[] = $url;
+                        } else if (is_array($url)) {
+                            // If url is an array with proper structure (for compatibility)
+                            $urls[] = $url['url'] ?? $url;
+                        }
+                    }
+                }
+
+                return [
+                    'title' => $data['title'] ?? '',
+                    'urls' => $urls
+                ];
+            
+            case 'checklist':
+                $tasks = [];
+
+                // Preserve task IDs if they exist, otherwise generate new ones
+                if (isset($data['tasks']) && is_array($data['tasks'])) {
+                    foreach ($data['tasks'] as $task) {
+                        if (is_string($task)) {
+                            // If task is just a string (from frontend form)
+                            $tasks[] = [
+                                'id' => (string) \Illuminate\Support\Str::uuid(),
+                                'text' => $task,
+                                'completed' => false
+                            ];
+                        } else if (is_array($task)) {
+                            // If task is an array with proper structure
+                            $tasks[] = [
+                                'id' => $task['id'] ?? (string) \Illuminate\Support\Str::uuid(),
+                                'text' => $task['text'] ?? '',
+                                'completed' => $task['completed'] ?? false
+                            ];
+                        }
+                    }
+                }
+
+                return [
+                    'title' => $data['title'] ?? 'Checklist',
+                    'tasks' => $tasks
+                ];
+            
+            default:
+                return $data;
+        }
+    }
+    
+    public function updateItem(Request $request, $boardId, $cardId, $itemId)
+    {
+        $validator = Validator::make($request->all(), [
+            'type' => 'required|string|in:text,description,attachment,checklist',
+            'data' => 'required|array'
+        ]);
+    
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+    
+        $card = Card::where('board_id', $boardId)
+            ->where('id', $cardId)
+            ->first();
+    
+        if (!$card) {
+            return response()->json([
+                'message' => 'Card not found'
+            ], 404);
+        }
+    
+        $userAccess = BoardAccess::where('board_id', $boardId)
+            ->where('user_id', Auth::id())
+            ->whereIn('permission', ['edit', 'admin'])
+            ->first();
+    
+        if (!$userAccess) {
+            return response()->json([
+                'message' => 'Unauthorized to update items in this card'
+            ], 403);
+        }
+    
+        try {
+            DB::transaction(function () use ($request, $card, $itemId, $boardId) {
+                $items = $card->items ?? [];
+            
+                $itemIndex = collect($items)->search(function ($item) use ($itemId) {
+                    return ($item['id'] ?? '') === $itemId;
+                });
+            
+                if ($itemIndex === false) {
+                    throw new \Exception('Item not found');
+                }
+            
+                // Process the data based on type to ensure proper structure
+                $processedData = $this->processItemData($request->type, $request->data);
+            
+                $items[$itemIndex] = [
+                    'id' => $itemId,
+                    'type' => $request->type,
+                    'data' => $processedData,
+                    'created_at' => $items[$itemIndex]['created_at'] ?? now()->toISOString(),
+                    'updated_at' => now()->toISOString()
+                ];
+            
+                $card->items = $items;
+                $card->save();
+
+                // Update board status timestamp
+                $this->updateBoardStatusTimestamp($boardId);
+            });
+        
+            return response()->json([
+                'success' => true,
+                'message' => 'Item updated successfully'
+            ]);
+        
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Failed to update item',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function deleteItem($boardId, $cardId, $itemId)
+    {
+        $card = Card::where('board_id', $boardId)
+            ->where('id', $cardId)
+            ->first();
+
+        if (!$card) {
+            return response()->json([
+                'message' => 'Card not found'
+            ], 404);
+        }
+
+        $userAccess = BoardAccess::where('board_id', $boardId)
+            ->where('user_id', Auth::id())
+            ->whereIn('permission', ['edit', 'admin'])
+            ->first();
+
+        if (!$userAccess) {
+            return response()->json([
+                'message' => 'Unauthorized to delete items from this card'
+            ], 403);
+        }
+
+        try {
+            DB::transaction(function () use ($card, $itemId, $boardId) {
+                $items = $card->items ?? [];
+
+                $updatedItems = array_filter($items, function ($item) use ($itemId) {
+                    return ($item['id'] ?? '') !== $itemId;
+                });
+
+                $card->items = array_values($updatedItems);
+                $card->save();
+
+                // Update board status timestamp
+                $this->updateBoardStatusTimestamp($boardId);
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Item deleted successfully'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Failed to delete item',
+                'error' => $e->getMessage()
+            ], 500);
+        }
+    }
+
+    public function updateChecklistTask(Request $request, $boardId, $cardId, $itemId, $taskId)
+    {
+        $validator = Validator::make($request->all(), [
+            'completed' => 'required|boolean'
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        $card = Card::where('board_id', $boardId)
+            ->where('id', $cardId)
+            ->first();
+
+        if (!$card) {
+            return response()->json([
+                'message' => 'Card not found'
+            ], 404);
+        }
+
+        $userAccess = BoardAccess::where('board_id', $boardId)
+            ->where('user_id', Auth::id())
+            ->whereIn('permission', ['edit', 'admin'])
+            ->first();
+
+        if (!$userAccess) {
+            return response()->json([
+                'message' => 'Unauthorized to update checklist tasks'
+            ], 403);
+        }
+
+        try {
+            DB::transaction(function () use ($request, $card, $itemId, $taskId, $boardId) {
+                $items = $card->items ?? [];
+
+                $itemIndex = collect($items)->search(function ($item) use ($itemId) {
+                    return ($item['id'] ?? '') === $itemId;
+                });
+
+                if ($itemIndex === false || $items[$itemIndex]['type'] !== 'checklist') {
+                    throw new \Exception('Checklist item not found');
+                }
+
+                // Update the specific task
+                $tasks = $items[$itemIndex]['data']['tasks'] ?? [];
+                $taskIndex = collect($tasks)->search(function ($task) use ($taskId) {
+                    return ($task['id'] ?? '') == $taskId;
+                });
+
+                if ($taskIndex !== false) {
+                    $tasks[$taskIndex]['completed'] = $request->completed;
+                    $items[$itemIndex]['data']['tasks'] = $tasks;
+                    $items[$itemIndex]['updated_at'] = now()->toISOString();
+
+                    $card->items = $items;
+                    $card->save();
+
+                    // Update board status timestamp
+                    $this->updateBoardStatusTimestamp($boardId);
+                }
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Checklist task updated successfully'
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Failed to update checklist task',
+                'error' => $e->getMessage()
+            ], 500);
         }
     }
 }

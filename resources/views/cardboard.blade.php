@@ -55,6 +55,15 @@
     <script src="{{ url('js/utils/ItemDragDrop.js') }}"></script>
     <script src="{{ url('js/controllers/AuthController.js') }}"></script>
     <script src="{{ url('js/controllers/BoardController.js') }}"></script>
-    <script src="{{ url('js/app.js') }}"></script>
+    <script>
+        // Initialize the application when the DOM is loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            var authController = new AuthController();
+            authController.init();
+            
+            var boardController = new BoardController();
+            boardController.init('{{ $board_id }}');
+        });
+    </script>
 </body>
 </html>

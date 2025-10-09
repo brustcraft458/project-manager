@@ -7,29 +7,40 @@ var Item = (function() {
         this.data = data;
     }
 
-    Item.createText = function(text) {
-        return new Item(Date.now().toString(), 'text', { text: text });
+    Item.prototype.createText = function(text) {
+        return new Item(this.generateId(), 'text', { text: text });
     };
-
-    Item.createDescription = function(description) {
-        return new Item(Date.now().toString(), 'description', { description: description });
+    
+    Item.prototype.createDescription = function(description) {
+        return new Item(this.generateId(), 'description', { description: description });
     };
-
-    Item.createAttachment = function(name, url) {
-        return new Item(Date.now().toString(), 'attachment', { name: name, url: url });
+    
+    Item.prototype.createAttachment = function(name, url) {
+        return new Item(this.generateId(), 'attachment', { name: name, url: url });
     };
-
-    Item.createChecklist = function(title, tasks) {
+    
+    Item.prototype.createChecklist = function(title, tasks) {
+        var self = this;
         tasks = tasks || [];
-        return new Item(Date.now().toString(), 'checklist', { 
+
+        return new Item(self.generateId(), 'checklist', { 
             title: title, 
             tasks: tasks.map(function(text, index) {
                 return {
-                    id: Date.now() + index,
+                    id: self.generateId(),
                     text: text,
                     completed: false
                 };
             })
+        });
+    };
+    
+    // Generate a proper UUID-like ID
+    Item.prototype.generateId = function() {
+        return 'gen-xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+            var r = Math.random() * 16 | 0,
+                v = c == 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
         });
     };
 

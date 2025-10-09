@@ -2,8 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/board/{id}', function () {
-    return view('cardboard');
+Route::get('/board/{id}', function ($id) {
+    //return "" . $id;
+    return view('cardboard', ['board_id' => $id]);
 });
 
 

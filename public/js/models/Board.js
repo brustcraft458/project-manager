@@ -10,31 +10,22 @@ var Board = (function() {
         };
     }
 
-    Board.prototype.loadFromStorage = function() {
-        var savedData = this.storage.getJSON('kanbanBoard');
-        if (savedData) {
-            var self = this;
-            Object.keys(savedData).forEach(function(columnId) {
-                if (self.columns.hasOwnProperty(columnId)) {
-                    self.columns[columnId] = savedData[columnId].map(function(cardData) {
-                        return self.createCardFromData(cardData);
-                    });
-                }
-            });
-        }
-        return this;
-    };
+    Board.prototype.getAuthToken = function() {
+        return this.storage.get('authToken');
+    }
 
-    Board.prototype.createCardFromData = function(cardData) {
-        var card = new Card(cardData.id, cardData.title, cardData.items || []);
-        return card;
+    // Remove all localStorage methods
+    Board.prototype.loadFromStorage = function() {
+        // No longer used - data comes from API
+        return this;
     };
 
     Board.prototype.saveToStorage = function() {
-        this.storage.setJSON('kanbanBoard', this.columns);
+        // No longer used - data goes to API
         return this;
     };
 
+    // Keep other methods the same...
     Board.prototype.getCards = function(columnId) {
         return this.columns[columnId] || [];
     };
@@ -42,7 +33,6 @@ var Board = (function() {
     Board.prototype.addCard = function(columnId, card) {
         if (this.columns[columnId]) {
             this.columns[columnId].push(card);
-            this.saveToStorage();
         }
         return this;
     };
@@ -59,7 +49,6 @@ var Board = (function() {
                         column[index][key] = updatedCard[key];
                     }
                 }
-                this.saveToStorage();
             }
         }
         return this;
@@ -71,7 +60,6 @@ var Board = (function() {
             this.columns[columnId] = column.filter(function(card) {
                 return card.id !== cardId;
             });
-            this.saveToStorage();
         }
         return this;
     };
@@ -90,7 +78,6 @@ var Board = (function() {
         var card = this.columns[fromColumn][cardIndex];
         this.columns[fromColumn].splice(cardIndex, 1);
         this.columns[toColumn].push(card);
-        this.saveToStorage();
 
         return this;
     };
