@@ -712,14 +712,29 @@ class BoardController extends Controller
                 return ['description' => $data['description'] ?? ''];
             
             case 'attachment':
+                $urls = [];
+
+                // Handle multiple URLs
+                if (isset($data['urls']) && is_array($data['urls'])) {
+                    // If urls is an array of strings (from frontend form)
+                    foreach ($data['urls'] as $url) {
+                        if (is_string($url)) {
+                            $urls[] = $url;
+                        } else if (is_array($url)) {
+                            // If url is an array with proper structure (for compatibility)
+                            $urls[] = $url['url'] ?? $url;
+                        }
+                    }
+                }
+
                 return [
-                    'name' => $data['name'] ?? '',
-                    'url' => $data['url'] ?? ''
+                    'title' => $data['title'] ?? '',
+                    'urls' => $urls
                 ];
             
             case 'checklist':
                 $tasks = [];
-                
+
                 // Preserve task IDs if they exist, otherwise generate new ones
                 if (isset($data['tasks']) && is_array($data['tasks'])) {
                     foreach ($data['tasks'] as $task) {
@@ -740,7 +755,7 @@ class BoardController extends Controller
                         }
                     }
                 }
-                
+
                 return [
                     'title' => $data['title'] ?? 'Checklist',
                     'tasks' => $tasks

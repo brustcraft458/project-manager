@@ -410,6 +410,27 @@ var BoardController = (function() {
                 console.warn('Cancel edit item button clicked but no .item parent found');
             }
         }
+
+        // Add attachment URL button
+        else if (target.classList.contains('add-attachment-url-btn')) {
+            var container = target.previousElementSibling;
+            if (container) {
+                var urlCount = container.children.length;
+                var newUrlInput = document.createElement('div');
+                newUrlInput.className = 'attachment-url-input';
+                newUrlInput.innerHTML = '<input type="text" placeholder="URL ' + (urlCount + 1) + '">' +
+                                      '<button type="button" class="remove-attachment-url">❌</button>';
+                container.appendChild(newUrlInput);
+            }
+        }
+
+        // Remove attachment URL button
+        else if (target.classList.contains('remove-attachment-url')) {
+            var urlInput = target.closest('.attachment-url-input');
+            if (urlInput) {
+                urlInput.remove();
+            }
+        }
     };
 
     BoardController.prototype.handleBoardChange = function(e) {
@@ -554,8 +575,14 @@ var BoardController = (function() {
                 fieldsHTML = '<textarea class="item-textarea" placeholder="Description"></textarea>';
                 break;
             case 'attachment':
-                fieldsHTML = '<input type="text" class="item-input" placeholder="File name">' +
-                           '<input type="text" class="item-input" placeholder="URL">';
+                fieldsHTML = '<input type="text" class="item-input" placeholder="Attachment title">' +
+                           '<div class="checklist-items-container">' +  // Use same class as checklist
+                               '<div class="checklist-item-input">' +   // Use same class as checklist
+                                   '<input type="text" placeholder="URL 1">' +
+                                   '<button type="button" class="remove-checklist-item">❌</button>' +  // Use same class as checklist
+                               '</div>' +
+                           '</div>' +
+                           '<button type="button" class="add-checklist-item-btn">+ Add URL</button>';  // Use same class as checklist
                 break;
             case 'checklist':
                 fieldsHTML = '<input type="text" class="item-input" placeholder="Checklist title">' +
@@ -627,11 +654,22 @@ var BoardController = (function() {
                 itemData = { description: description };
                 break;
             case 'attachment':
-                var name = formFields.querySelector('input:first-of-type').value.trim();
-                var url = formFields.querySelector('input:last-of-type').value.trim();
-                console.log('Attachment name:', name, 'URL:', url);
-                if (!name || !url) isValid = false;
-                itemData = { name: name, url: url };
+                var title = formFields.querySelector('input[placeholder*="title" i]').value.trim();
+                console.log('Attachment title:', title);
+                if (!title) isValid = false;
+
+                var urlInputs = formFields.querySelectorAll('.checklist-item-input input');  // Use same selector as checklist
+                var urls = [];
+                urlInputs.forEach(function(input) {
+                    var url = input.value.trim();
+                    console.log('Attachment URL:', url);
+                    if (url) {
+                        urls.push(url);
+                    }
+                });
+            
+                if (urls.length === 0) isValid = false;
+                itemData = { title: title, urls: urls };
                 break;
             case 'checklist':
                 var checklistTitle = formFields.querySelector('input:first-of-type').value.trim();
@@ -845,25 +883,64 @@ var BoardController = (function() {
             return;
         }
 
-        var input = form.querySelector('input, textarea');
-        if (input) {
-            if (item.type === 'text') {
-                input.value = item.data.text || '';
-            } else if (item.type === 'description') {
-                input.value = item.data.description || '';
-            } else if (item.type === 'attachment') {
-                var nameInput = form.querySelector('input[placeholder*="name" i], input:first-of-type');
-                var urlInput = form.querySelector('input[placeholder*="url" i], input:last-of-type');
-                if (nameInput) nameInput.value = item.data.name || '';
-                if (urlInput) urlInput.value = item.data.url || '';
-            } else if (item.type === 'checklist') {
-                var titleInput = form.querySelector('input[placeholder*="title" i], input:first-of-type');
-                if (titleInput) titleInput.value = item.data.title || '';
+        console.log('Populating edit form for item:', item);
 
-                // Handle checklist tasks - this would need more complex UI
-                console.log('Checklist editing not fully implemented yet');
+        if (item.type === 'text') {
+            var input = form.querySelector('input, textarea');
+            if (input) input.value = item.data.text || '';
+        } else if (item.type === 'description') {
+            var textarea = form.querySelector('textarea');
+            if (textarea) textarea.value = item.data.description || '';
+        } else if (item.type === 'attachment') {
+            // Handle both old and new data structures
+            var title = item.data.title || item.data.name || '';
+            var urls = item.data.urls || [];
+
+            // If old single URL structure, convert to array
+            if (item.data.url && urls.length === 0) {
+                urls = [item.data.url];
             }
+
+            console.log('Attachment data:', { title: title, urls: urls });
+
+            var titleInput = form.querySelector('input[placeholder*="title" i], input:first-of-type');
+            if (titleInput) {
+                titleInput.value = title;
+                console.log('Set title input to:', title);
+            }
+
+            var urlsContainer = form.querySelector('.checklist-items-container');
+            if (urlsContainer) {
+                urlsContainer.innerHTML = '';
+                console.log('URLs to populate:', urls);
+
+                urls.forEach(function(url, index) {
+                    var urlInputDiv = document.createElement('div');
+                    urlInputDiv.className = 'checklist-item-input';
+                    urlInputDiv.innerHTML = '<input type="text" value="' + this.escapeHTML(url) + '" placeholder="URL ' + (index + 1) + '">' +
+                                          '<button type="button" class="remove-checklist-item">❌</button>';
+                    urlsContainer.appendChild(urlInputDiv);
+                    console.log('Added URL input:', url);
+                }.bind(this));
+            }
+        } else if (item.type === 'checklist') {
+            var titleInput = form.querySelector('input[placeholder*="title" i], input:first-of-type');
+            if (titleInput) titleInput.value = item.data.title || '';
+
+            // Handle checklist tasks - this would need more complex UI
+            console.log('Checklist editing not fully implemented yet');
         }
+    };
+
+    // Add escapeHTML method to BoardController if it doesn't exist
+    BoardController.prototype.escapeHTML = function(str) {
+        if (!str) return '';
+        return str.toString()
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
     };
 
     BoardController.prototype.saveItemEdit = function(itemElement) {
@@ -871,80 +948,117 @@ var BoardController = (function() {
             console.error('Item element is null in saveItemEdit');
             return;
         }
-
+    
         var itemId = itemElement.getAttribute('data-item-id');
         var cardElement = itemElement.closest('.card');
-
+    
         if (!cardElement) {
             console.error('Card element not found for item:', itemId);
             return;
         }
-
+    
         var cardId = cardElement.getAttribute('data-card-id');
         var columnId = cardElement.closest('.column').getAttribute('data-column');
-
+    
         var card = this.findCard(cardId, columnId);
         var item = card.items.find(function(i) { return i.id === itemId; });
-
+    
         if (!item) {
             console.error('Item not found in model:', itemId);
             return;
         }
-
+    
         var editForm = itemElement.querySelector('.edit-item-form');
         if (!editForm) {
             console.error('Edit form not found in item element');
             return;
         }
-
-        var input = editForm.querySelector('input, textarea');
-
-        if (input && input.value.trim()) {
-            // Update item data based on type
-            if (item.type === 'text') {
-                item.data.text = input.value.trim();
-            } else if (item.type === 'description') {
-                item.data.description = input.value.trim();
-            } else if (item.type === 'attachment') {
-                var nameInput = editForm.querySelector('input[placeholder*="name" i], input:first-of-type');
-                var urlInput = editForm.querySelector('input[placeholder*="url" i], input:last-of-type');
-                if (nameInput) item.data.name = nameInput.value.trim();
-                if (urlInput) item.data.url = urlInput.value.trim();
-            } else if (item.type === 'checklist') {
-                var titleInput = editForm.querySelector('input[placeholder*="title" i], input:first-of-type');
-                if (titleInput) item.data.title = titleInput.value.trim();
-
-                // Update checklist tasks
-                var taskInputs = editForm.querySelectorAll('.checklist-item-input input');
-                var tasks = [];
-                taskInputs.forEach(function(input, index) {
-                    var text = input.value.trim();
-                    if (text) {
-                        // Preserve existing task ID if possible, otherwise create new one
-                        var existingTask = item.data.tasks && item.data.tasks[index];
-                        tasks.push({
-                            id: existingTask ? existingTask.id : Date.now() + index,
-                            text: text,
-                            completed: existingTask ? existingTask.completed : false
-                        });
-                    }
-                });
-                item.data.tasks = tasks;
+    
+        var isValid = true;
+        var updatedData = {};
+    
+        // Update item data based on type
+        if (item.type === 'text') {
+            var input = editForm.querySelector('input');
+            if (input && input.value.trim()) {
+                updatedData.text = input.value.trim();
+            } else {
+                isValid = false;
             }
-
-            // Use individual item API instead of updating entire card
-            this.updateItemInAPI(cardId, itemId, item.type, item.data)
-            .then(() => {
-                this.closeItemEditForm(itemElement);
-                // No need to call renderBoard() because updateItemInAPI reloads the board
-            })
-            .catch(error => {
-                console.error('Error saving item edit:', error);
-                alert('Failed to save item changes');
+        } else if (item.type === 'description') {
+            var textarea = editForm.querySelector('textarea');
+            if (textarea && textarea.value.trim()) {
+                updatedData.description = textarea.value.trim();
+            } else {
+                isValid = false;
+            }
+        } else if (item.type === 'attachment') {
+            var titleInput = editForm.querySelector('input[placeholder*="title" i], input:first-of-type');
+            if (titleInput && titleInput.value.trim()) {
+                updatedData.title = titleInput.value.trim();
+            } else {
+                isValid = false;
+            }
+        
+            var urlInputs = editForm.querySelectorAll('.checklist-item-input input');
+            var urls = [];
+            urlInputs.forEach(function(input) {
+                var url = input.value.trim();
+                if (url) {
+                    urls.push(url);
+                }
             });
-        } else {
-            alert('Please enter a value');
+            
+            if (urls.length === 0) {
+                isValid = false;
+            } else {
+                updatedData.urls = urls;
+            }
+        } else if (item.type === 'checklist') {
+            var titleInput = editForm.querySelector('input[placeholder*="title" i], input:first-of-type');
+            if (titleInput && titleInput.value.trim()) {
+                updatedData.title = titleInput.value.trim();
+            } else {
+                isValid = false;
+            }
+        
+            // Update checklist tasks
+            var taskInputs = editForm.querySelectorAll('.checklist-item-input input');
+            var tasks = [];
+            taskInputs.forEach(function(input, index) {
+                var text = input.value.trim();
+                if (text) {
+                    // Preserve existing task ID if possible, otherwise create new one
+                    var existingTask = item.data.tasks && item.data.tasks[index];
+                    tasks.push({
+                        id: existingTask ? existingTask.id : Date.now() + index,
+                        text: text,
+                        completed: existingTask ? existingTask.completed : false
+                    });
+                }
+            });
+            
+            if (tasks.length === 0) {
+                isValid = false;
+            } else {
+                updatedData.tasks = tasks;
+            }
         }
+    
+        if (!isValid) {
+            alert('Please fill in all required fields');
+            return;
+        }
+    
+        // Use individual item API instead of updating entire card
+        this.updateItemInAPI(cardId, itemId, item.type, updatedData)
+        .then(() => {
+            this.closeItemEditForm(itemElement);
+        })
+        .catch(error => {
+            console.error('Error saving item edit:', error);
+            alert('Failed to save item changes');
+        });
     };
 
     BoardController.prototype.updateItemInAPI = function(cardId, itemId, type, data) {

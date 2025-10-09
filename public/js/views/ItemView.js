@@ -63,10 +63,30 @@ var ItemView = (function() {
     };
 
     ItemView.prototype.generateAttachmentItemHTML = function(item, cardId) {
-        var isImage = /\.(jpg|jpeg|png|gif|bmp|svg|webp)$/i.test(item.data.url);
-        var imageHTML = isImage ? 
-            '<img src="' + this.escapeHTML(item.data.url) + '" alt="' + this.escapeHTML(item.data.name) + '" class="attachment-image">' : '';
-
+        var urlsHTML = '';
+        if (item.data.urls && item.data.urls.length > 0) {
+            urlsHTML = item.data.urls.map(function(url) {
+                var isImage = /\.(jpg|jpeg|png|gif|bmp|svg|webp)$/i.test(url);
+                var imageHTML = isImage ? 
+                    '<img src="' + this.escapeHTML(url) + '" alt="Attachment" class="attachment-image">' : '';
+                
+                return '<div class="attachment-url">' +
+                            '<a href="' + this.escapeHTML(url) + '" target="_blank" class="attachment-link">' + '<span class="attachment-icon">📎</span>' + this.escapeHTML(url) + '</a>' +
+                            imageHTML +
+                        '</div>';
+            }.bind(this)).join('');
+        }
+    
+        var editUrlsHTML = '';
+        if (item.data.urls && item.data.urls.length > 0) {
+            editUrlsHTML = item.data.urls.map(function(url, index) {
+                return '<div class="checklist-item-input">' +  // Use same class as checklist
+                            '<input type="text" value="' + this.escapeHTML(url) + '" placeholder="URL ' + (index + 1) + '">' +
+                            '<button type="button" class="remove-checklist-item">❌</button>' +  // Use same class as checklist
+                        '</div>';
+            }.bind(this)).join('');
+        }
+    
         return '<div class="item" data-item-id="' + item.id + '" draggable="true">' +
                     '<div class="item-header">' +
                         '<span class="item-type">Attachment</span>' +
@@ -76,16 +96,17 @@ var ItemView = (function() {
                         '</div>' +
                     '</div>' +
                     '<div class="item-content">' +
-                        '<div class="item-text">' + this.escapeHTML(item.data.name) + '</div>' +
+                        '<div class="item-text">' + this.escapeHTML(item.data.title) + '</div>' +
                         '<div class="item-attachment">' +
-                            '<span class="attachment-icon">📎</span>' +
-                            '<a href="' + this.escapeHTML(item.data.url) + '" target="_blank" class="attachment-link">' + this.escapeHTML(item.data.url) + '</a>' +
-                            imageHTML +
+                            urlsHTML +
                         '</div>' +
                     '</div>' +
                     '<div class="edit-item-form" style="display: none;">' +
-                        '<input type="text" class="item-input" value="' + this.escapeHTML(item.data.name) + '" placeholder="File name">' +
-                        '<input type="text" class="item-input" value="' + this.escapeHTML(item.data.url) + '" placeholder="URL">' +
+                        '<input type="text" class="item-input" value="' + this.escapeHTML(item.data.title) + '" placeholder="Attachment title">' +
+                        '<div class="checklist-items-container">' +  // Use same class as checklist
+                            editUrlsHTML +
+                        '</div>' +
+                        '<button type="button" class="add-checklist-item-btn">+ Add URL</button>' +  // Use same class as checklist
                         '<div class="edit-item-buttons">' +
                             '<button class="save-item-btn">Save</button>' +
                             '<button class="cancel-edit-item-btn">Cancel</button>' +
