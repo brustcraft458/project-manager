@@ -5,6 +5,7 @@ var DragDrop = (function() {
         this.boardController = null;
         this.draggedCard = null;
         this.dragOverColumn = null;
+        this.isDragging = false; // Added dragging state tracking
     }
 
     DragDrop.prototype.init = function(boardController) {
@@ -66,6 +67,7 @@ var DragDrop = (function() {
 
     DragDrop.prototype.handleCardDragStart = function(e, card) {
         this.draggedCard = card;
+        this.isDragging = true; // Set dragging state
         var cardId = card.getAttribute('data-card-id');
         var sourceColumn = card.closest('.column').getAttribute('data-column');
         
@@ -82,6 +84,8 @@ var DragDrop = (function() {
     };
 
     DragDrop.prototype.handleCardDragEnd = function(e) {
+        this.isDragging = false; // Clear dragging state
+        
         if (this.draggedCard) {
             this.draggedCard.classList.remove('dragging');
             this.draggedCard.style.opacity = '1';

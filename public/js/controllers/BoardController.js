@@ -23,9 +23,42 @@ var BoardController = (function() {
     BoardController.prototype.setupAutoSync = function() {
         var self = this;
         setInterval(() => {
-          self.loadBoardFromAPI('sync')
-        }, 500)
-    }
+            // Don't sync if user is editing anything or dragging
+            if (self.isEditing() || self.isDragging()) {
+                console.log('Auto-sync skipped: user is editing or dragging');
+                return;
+            }
+            self.loadBoardFromAPI('sync');
+        }, 500);
+    };
+
+    BoardController.prototype.isEditing = function() {
+        // Check if card modal is open
+        var cardModal = document.getElementById('cardModal');
+        if (cardModal && cardModal.style.display === 'flex') {
+            return true;
+        }
+        
+        // Check if any item is in edit mode
+        var editingItems = document.querySelectorAll('.edit-item-form[style*="display: block"]');
+        if (editingItems.length > 0) {
+            return true;
+        }
+        
+        // Check if any add item form is open
+        var openAddForms = document.querySelectorAll('.add-item-form[style*="display: block"]');
+        if (openAddForms.length > 0) {
+            return true;
+        }
+        
+        return false;
+    };
+
+    BoardController.prototype.isDragging = function() {
+        // Check if any drag operation is in progress
+        return (this.dragDrop && this.dragDrop.isDragging) || 
+               (this.itemDragDrop && this.itemDragDrop.isDragging);
+    };
 
     BoardController.prototype.loadBoardFromAPI = function(mode = '') {
         var self = this;
@@ -206,13 +239,26 @@ var BoardController = (function() {
             cardData.id = this.currentCard.id;
         }
 
+        // Show loading state
+        var saveBtn = document.getElementById('saveCardBtn');
+        var originalText = saveBtn.textContent;
+        saveBtn.textContent = 'Saving...';
+        saveBtn.disabled = true;
+
         this.saveCardToAPI(cardData, !this.currentCard)
             .then(() => {
                 self.closeCardModal();
+                // Force a sync after successful save
+                setTimeout(() => self.loadBoardFromAPI('sync'), 100);
             })
             .catch(error => {
                 console.error('Error saving card:', error);
                 alert('Failed to save card. Please try again.');
+            })
+            .finally(() => {
+                // Restore button state
+                saveBtn.textContent = originalText;
+                saveBtn.disabled = false;
             });
     };
 
@@ -221,6 +267,10 @@ var BoardController = (function() {
         
         if (confirm('Are you sure you want to delete this card?')) {
             this.deleteCardFromAPI(cardId)
+                .then(() => {
+                    // Force a sync after successful delete
+                    setTimeout(() => self.loadBoardFromAPI('sync'), 100);
+                })
                 .catch(error => {
                     console.error('Error deleting card:', error);
                     alert('Failed to delete card. Please try again.');
@@ -229,12 +279,15 @@ var BoardController = (function() {
     };
 
     BoardController.prototype.moveCard = function(cardId, fromColumn, toColumn) {
+        var self = this;
         this.moveCardToAPI(cardId, fromColumn, toColumn)
+            .then(() => {
+                // Force a sync after successful move
+                setTimeout(() => self.loadBoardFromAPI('sync'), 100);
+            })
             .catch(error => {
                 console.error('Error moving card:', error);
                 alert('Failed to move card. Please try again.');
-                // Reload to sync with server state
-                //this.loadBoardFromAPI();
             });
     };
 
@@ -1054,6 +1107,8 @@ var BoardController = (function() {
         this.updateItemInAPI(cardId, itemId, item.type, updatedData)
         .then(() => {
             this.closeItemEditForm(itemElement);
+            // Force a sync after successful save
+            setTimeout(() => this.loadBoardFromAPI('sync'), 100);
         })
         .catch(error => {
             console.error('Error saving item edit:', error);
@@ -1128,9 +1183,14 @@ var BoardController = (function() {
         }
         
         var cardId = cardElement.getAttribute('data-card-id');
+        var self = this;
         
         // Use individual item API instead of updating entire card
         this.deleteItemFromAPI(cardId, itemId)
+        .then(() => {
+            // Force a sync after successful delete
+            setTimeout(() => self.loadBoardFromAPI('sync'), 100);
+        })
         .catch(error => {
             console.error('Error deleting item:', error);
             alert('Failed to delete item');
@@ -1186,8 +1246,8 @@ var BoardController = (function() {
         .then(data => {
             if (data.success) {
                 console.log('Item added successfully via API');
-                // Reload board to get latest state
-                //self.loadBoardFromAPI();
+                // Force a sync after successful add
+                setTimeout(() => self.loadBoardFromAPI('sync'), 100);
             } else {
                 throw new Error(data.message || 'Failed to add item');
             }

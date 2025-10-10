@@ -5,6 +5,7 @@ var ItemDragDrop = (function() {
         this.boardController = null;
         this.draggedItem = null;
         this.sourceCardId = null;
+        this.isDragging = false; // Added dragging state tracking
     }
 
     ItemDragDrop.prototype.init = function(boardController) {
@@ -86,6 +87,7 @@ var ItemDragDrop = (function() {
 
     ItemDragDrop.prototype.handleItemDragStart = function(e, item) {
         this.draggedItem = item;
+        this.isDragging = true; // Set dragging state
         this.sourceCardId = item.closest('.card').getAttribute('data-card-id');
         
         e.dataTransfer.setData('text/plain', item.getAttribute('data-item-id'));
@@ -185,6 +187,8 @@ var ItemDragDrop = (function() {
     };
 
     ItemDragDrop.prototype.handleItemDragEnd = function(e) {
+        this.isDragging = false; // Clear dragging state
+        
         // Restore dragged item
         if (this.draggedItem) {
             this.draggedItem.classList.remove('dragging');
