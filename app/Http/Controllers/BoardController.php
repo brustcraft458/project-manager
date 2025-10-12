@@ -542,8 +542,10 @@ class BoardController extends Controller
                     'column_id' => $request->column_id,
                 ];
                 
-                // Always include items, default to empty array if not provided
-                $updateData['items'] = $request->has('items') ? $request->items : [];
+                // Include items
+                if ($request->has('items')) {
+                    $updateData['items'] = $request->items;
+                }
                 
                 $card->update($updateData);
             } else {

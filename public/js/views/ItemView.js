@@ -66,9 +66,8 @@ var ItemView = (function() {
         var urlsHTML = '';
         if (item.data.urls && item.data.urls.length > 0) {
             urlsHTML = item.data.urls.map(function(url) {
-                var isImage = /\.(jpg|jpeg|png|gif|bmp|svg|webp)$/i.test(url);
-                var imageHTML = isImage ? 
-                    '<img src="' + this.escapeHTML(url) + '" alt="Attachment" class="attachment-image">' : '';
+                // var isImage = /\.(jpg|jpeg|png|gif|bmp|svg|webp)$/i.test(url);
+                var imageHTML = '<img src="' + this.escapeHTML(url) + '" alt="Attachment" class="attachment-image" style="display: none" onload="this.style.display=\'block\'">'
                 
                 return '<div class="attachment-url">' +
                             '<a href="' + this.escapeHTML(url) + '" target="_blank" class="attachment-link">' + '<span class="attachment-icon">📎</span>' + this.escapeHTML(url) + '</a>' +
