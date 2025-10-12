@@ -4,11 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Board;
+use App\Models\BoardCard;
 use App\Models\BoardAccess;
-use App\Models\BoardData;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use App\Models\Card;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -22,7 +21,7 @@ class BoardController extends Controller
     {
         $user = Auth::user();
         
-        $boards = Board::whereHas('boardAccesses', function ($query) use ($user) {
+        $boards = Board::whereHas('accesses', function ($query) use ($user) {
             $query->where('user_id', $user->id);
         })->get();
 
@@ -56,12 +55,6 @@ class BoardController extends Controller
                 'user_id' => Auth::id(),
                 'permission' => 'admin'
             ]);
-
-            // Create initial board data with status timestamp
-            /*BoardData::create([
-                'board_id' => $board->id,
-                'status_timestamp' => now()
-            ]);*/
 
             DB::commit();
 
@@ -134,7 +127,7 @@ class BoardController extends Controller
 
         // Check if invert parameter is set to get users without access
         if ($request->has('invert') && $request->invert == 1) {
-            $usersWithoutAccess = User::whereDoesntHave('boardAccesses', function ($query) use ($boardId) {
+            $usersWithoutAccess = User::whereDoesntHave('accesses', function ($query) use ($boardId) {
                 $query->where('board_id', $boardId);
             })->select('id', 'username', 'email')->get();
 
@@ -532,7 +525,7 @@ class BoardController extends Controller
             
             if ($cardId) {
                 // Update existing card
-                $card = Card::where('board_id', $boardId)
+                $card = BoardCard::where('board_id', $boardId)
                     ->where('id', $cardId)
                     ->lockForUpdate()
                     ->firstOrFail();
@@ -550,7 +543,7 @@ class BoardController extends Controller
                 $card->update($updateData);
             } else {
                 // Create new card
-                $maxPosition = Card::where('board_id', $boardId)
+                $maxPosition = BoardCard::where('board_id', $boardId)
                     ->where('column_id', $request->column_id)
                     ->max('position');
                     
@@ -564,7 +557,7 @@ class BoardController extends Controller
                     'position' => $position
                 ];
                 
-                Card::create($cardData);
+                BoardCard::create($cardData);
             }
 
             // Update board status timestamp
@@ -577,7 +570,7 @@ class BoardController extends Controller
     public function deleteCard($boardId, $cardId)
     {
         DB::transaction(function () use ($boardId, $cardId) {
-            Card::where('board_id', $boardId)
+            BoardCard::where('board_id', $boardId)
                 ->where('id', $cardId)
                 ->delete();
 
@@ -591,7 +584,7 @@ class BoardController extends Controller
     public function moveCard(Request $request, $boardId, $cardId)
     {
         DB::transaction(function () use ($request, $boardId, $cardId) {
-            $card = Card::where('board_id', $boardId)
+            $card = BoardCard::where('board_id', $boardId)
                 ->where('id', $cardId)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -606,13 +599,13 @@ class BoardController extends Controller
                 }
             } else {
                 // Update positions in source column (decrement positions of cards after the moved card)
-                Card::where('board_id', $boardId)
+                BoardCard::where('board_id', $boardId)
                     ->where('column_id', $oldColumn)
                     ->where('position', '>', $card->position)
                     ->decrement('position');
             
                 // Get new position in target column (append to the end)
-                $newPosition = Card::where('board_id', $boardId)
+                $newPosition = BoardCard::where('board_id', $boardId)
                     ->where('column_id', $newColumn)
                     ->max('position');
             
@@ -646,7 +639,7 @@ class BoardController extends Controller
         }
     
         // Check board and card exist and user has access
-        $card = Card::where('board_id', $boardId)
+        $card = BoardCard::where('board_id', $boardId)
             ->where('id', $cardId)
             ->first();
     
@@ -782,7 +775,7 @@ class BoardController extends Controller
             ], 422);
         }
     
-        $card = Card::where('board_id', $boardId)
+        $card = BoardCard::where('board_id', $boardId)
             ->where('id', $cardId)
             ->first();
     
@@ -848,7 +841,7 @@ class BoardController extends Controller
 
     public function deleteItem($boardId, $cardId, $itemId)
     {
-        $card = Card::where('board_id', $boardId)
+        $card = BoardCard::where('board_id', $boardId)
             ->where('id', $cardId)
             ->first();
 
@@ -910,7 +903,7 @@ class BoardController extends Controller
             ], 422);
         }
 
-        $card = Card::where('board_id', $boardId)
+        $card = BoardCard::where('board_id', $boardId)
             ->where('id', $cardId)
             ->first();
 
