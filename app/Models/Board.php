@@ -18,7 +18,7 @@ class Board extends Model
         return $this->hasMany(BoardCard::class);
     }
 
-    public function boardAccesses(): HasMany
+    public function accesses(): HasMany
     {
         return $this->hasMany(BoardAccess::class);
     }

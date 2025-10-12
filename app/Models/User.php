@@ -29,14 +29,9 @@ class User extends Authenticatable
         'password' => 'hashed',
     ];
 
-    public function boardAccesses()
+    public function accesses()
     {
         return $this->hasMany(BoardAccess::class);
-    }
-
-    public function boardData()
-    {
-        return $this->hasMany(BoardData::class);
     }
 
     public function isAdmin()

@@ -21,7 +21,7 @@ class BoardController extends Controller
     {
         $user = Auth::user();
         
-        $boards = Board::whereHas('boardAccesses', function ($query) use ($user) {
+        $boards = Board::whereHas('accesses', function ($query) use ($user) {
             $query->where('user_id', $user->id);
         })->get();
 
@@ -127,7 +127,7 @@ class BoardController extends Controller
 
         // Check if invert parameter is set to get users without access
         if ($request->has('invert') && $request->invert == 1) {
-            $usersWithoutAccess = User::whereDoesntHave('boardAccesses', function ($query) use ($boardId) {
+            $usersWithoutAccess = User::whereDoesntHave('accesses', function ($query) use ($boardId) {
                 $query->where('board_id', $boardId);
             })->select('id', 'username', 'email')->get();
 
