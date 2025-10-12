@@ -8,7 +8,7 @@ return new class extends Migration
 {
 public function up()
 {
-    Schema::create('cards', function (Blueprint $table) {
+    Schema::create('board_cards', function (Blueprint $table) {
         $table->id();
         $table->foreignId('board_id')->constrained()->onDelete('cascade');
         $table->string('title');
@@ -23,6 +23,6 @@ public function up()
 
     public function down()
     {
-        Schema::dropIfExists('cards');
+        Schema::dropIfExists('board_cards');
     }
 };
