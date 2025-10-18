@@ -2,16 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Concerns\HasUuids; 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Board extends Model
 {
-    protected $fillable = ['name', 'user_id'];
+    use HasUuids;
 
-    protected $casts = [
-        'columns' => 'array'
-    ];
+    protected $fillable = ['name'];
 
     public function cards(): HasMany
     {
